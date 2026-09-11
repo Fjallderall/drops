@@ -1,0 +1,871 @@
+/**
+ * ================================================================
+ * DROPS — Backend (Google Apps Script Web App)
+ * ================================================================
+ *
+ * This script is the single backend for the "Drops" app family:
+ *   - drops.html        (field participant app)
+ *   - drops-status.html (passive TV / touch-table dashboard)
+ *   - drops-admin.html  (admin dashboard)
+ *
+ * It replaces the old "fire and forget" no-cors push with a small
+ * JSON API (doGet for reads, doPost for writes) so the app can
+ * search, show recent activity, and power the dashboards.
+ *
+ * Vibecoded by Roos with Claude (Anthropic) and Gemini, for
+ * Frontier LARP. Open source — use it however you like. <3
+ *
+ * ----------------------------------------------------------------
+ * SETUP (see also the in-app "Devnotes" screen in drops.html)
+ * ----------------------------------------------------------------
+ * 1. Create a Google Sheet. This script will auto-create the
+ *    tabs it needs (Drops, PushLog, SearchLog, Uplinks, AdminKeys)
+ *    the first time it runs — you don't need to make them by hand.
+ * 2. Extensions > Apps Script, paste this file in as Code.gs.
+ * 3. Set ADMIN_KEY_HASH below (see "Setting the admin key").
+ * 4. Deploy > New deployment > Web app.
+ *      - Execute as: Me
+ *      - Who has access: Anyone
+ *    (It must be "Anyone" or the client-side fetch() calls from
+ *    drops.html will fail — Apps Script Web Apps don't support
+ *    per-user CORS the way a normal API would.)
+ * 5. Copy the Web App URL into APPS_SCRIPT_URL in drops.html,
+ *    drops-status.html, and drops-admin.html.
+ *
+ * ----------------------------------------------------------------
+ * Setting the admin key
+ * ----------------------------------------------------------------
+ * We never store the admin password in plaintext — only its
+ * SHA-256 hash, in the AdminKeys sheet. To generate a hash for a
+ * new password, run hashAdminKeyHelper_() below once from the
+ * Apps Script editor (View > Logs to see the output), then paste
+ * the printed hash into the AdminKeys sheet yourself (column A),
+ * with a short label in column B (e.g. "Roos").
+ * ----------------------------------------------------------------
+ * IC / OOC date mapping ("OffG" tab in drops-admin.html)
+ * ----------------------------------------------------------------
+ * Every drop gets two timestamps: `datetime` (real-world, OOC —
+ * "offgame") and `icdatetime` (fictional, in-game — "IC"), because
+ * game time at Frontier LARP events runs at a different pace than
+ * real time, and that pace can differ per event.
+ *
+ * The mapping works via a pinned anchor point plus a ratio:
+ *   - oocAnchorDatetime: a real-world moment (set automatically
+ *     whenever you pin a new in-game date from the OffG tab)
+ *   - icAnchorDatetime: the in-game date that corresponds to that
+ *     real-world moment (you type this in)
+ *   - icRatio: how many in-game hours pass per real hour from that
+ *     point onward (1 = same pace, 24 = a real hour is an in-game day, etc.)
+ *
+ * Everything is computed forward from the anchor:
+ *   icdatetime(t) = icAnchor + (t - oocAnchor) * icRatio
+ *
+ * You (offgame) always know the real date — the app always shows
+ * "now" for OOC. Knowing the OOC date lets the app compute the IC
+ * date; going the other way around isn't meaningful, since ratio
+ * changes over time. Set a new anchor at the start of each event.
+ * ================================================================
+ */
+
+// ----------------------------------------------------------------
+// CONFIG
+// ----------------------------------------------------------------
+
+/** Name of the columns, in order, for each sheet. Central source of truth. */
+const SHEETS = {
+  DROPS: {
+    name: 'Drops',
+    columns: ['id', 'author', 'datetime', 'icdatetime', 'title', 'content', 'streams', 'template', 'pushed', 'photoDriveUrl', 'source'],
+  },
+  PUSH_LOG: {
+    name: 'PushLog',
+    columns: ['timestamp', 'author', 'dropId', 'source'],
+  },
+SEARCH_LOG: {
+    name: 'SearchLog',
+    columns: ['timestamp', 'author', 'query', 'streams', 'source', 'ignored'],
+  },
+  UPLINKS: {
+    name: 'Uplinks',
+    columns: ['id', 'timestamp', 'message', 'active'],
+  },
+  ADMIN_KEYS: {
+    name: 'AdminKeys',
+    columns: ['keyHash', 'label'],
+  },
+  SETTINGS: {
+    name: 'Settings',
+    columns: ['key', 'value'],
+  },
+  SESSIONS: {
+    name: 'Sessions',
+    columns: ['author', 'lastSeen', 'source'],
+  },
+  PRIVATE_MIRROR: {
+    name: 'PrivateMirror',
+    columns: ['id', 'author', 'datetime', 'icdatetime', 'title', 'content', 'streams', 'template', 'pushed', 'source', 'lastSynced', 'deletedAt', 'hidden'],
+  },
+};
+
+/** Optional: folder ID (Google Drive) to store pushed photos. Leave blank to skip photo storage. */
+const PHOTO_FOLDER_ID = 'ICmIv1YGTtnMlBF0vLwKgra52';
+
+// ----------------------------------------------------------------
+// ENTRY POINTS
+// ----------------------------------------------------------------
+
+function doGet(e) {
+  try {
+    ensureSheets_();
+    const action = e.parameter.action || '';
+    let result;
+
+    switch (action) {
+      case 'dive':
+        result = handleDive_(e.parameter);
+        break;
+      case 'recentDrops':
+        result = handleRecentDrops_(e.parameter);
+        break;
+      case 'rippleFeed':
+        result = handleRippleFeed_(e.parameter);
+        break;
+      case 'uplinks':
+        result = handleGetUplinks_();
+        break;
+      case 'allStreams':
+        result = handleAllStreams_();
+        break;  
+      case 'icMapping':
+        result = handleIcMapping_();
+        break;
+      case 'statTopic':
+        result = handleStatTopic_(e.parameter);
+        break;
+      case 'adminOverview':
+        result = handleAdminOverview_(e.parameter);
+        break;
+      case 'privateMirror':
+        result = handleGetPrivateMirror_(e.parameter);
+        break;
+      case 'onlineUsers':
+        result = handleOnlineUsers_(e.parameter);
+        break;
+      case 'onlineCount':
+        result = handleOnlineCount_(e.parameter);
+        break;
+      default:
+        result = { error: 'Unknown action: ' + action };
+    }
+
+    return jsonResponse_(result);
+  } catch (err) {
+    return jsonResponse_({ error: String(err) });
+  }
+}
+
+function doPost(e) {
+  try {
+    ensureSheets_();
+    const body = JSON.parse(e.postData.contents || '{}');
+    const action = body.action || '';
+    let result;
+
+    switch (action) {
+      case 'pushDrop':
+        result = handlePushDrop_(body);
+        break;
+      case 'logSearch':
+        result = handleLogSearch_(body);
+        break;
+      case 'postUplink':
+        result = handlePostUplink_(body);
+        break;
+      case 'setUplinkActive':
+        result = handleSetUplinkActive_(body);
+        break;
+      case 'setIcAnchor':
+        result = handleSetIcAnchor_(body);
+        break;
+      case 'setIcRatio':
+        result = handleSetIcRatio_(body);
+        break;
+      case 'setOffgLinks':
+        result = handleSetOffgLinks_(body);
+        break;
+      case 'mirrorDrop':
+        result = handleMirrorDrop_(body);
+        break;
+      case 'heartbeat':
+        result = handleHeartbeat_(body);
+        break;
+      case 'reconcileDeleted':
+        result = handleReconcileDeleted_(body);
+        break;
+      case 'dismissMirrorEntry':
+        result = handleDismissMirrorEntry_(body);
+        break;  
+      case 'setIgnoredSources':
+        result = handleSetIgnoredSources_(body);
+        break;
+      default:
+        result = { error: 'Unknown action: ' + action };
+    }
+
+    return jsonResponse_(result);
+  } catch (err) {
+    return jsonResponse_({ error: String(err) });
+  }
+}
+
+// ----------------------------------------------------------------
+// RESPONSE HELPER
+// ----------------------------------------------------------------
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ----------------------------------------------------------------
+// SHEET SETUP
+// ----------------------------------------------------------------
+
+/** Creates any missing sheets with the correct header row. Safe to call every request. */
+function ensureSheets_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.values(SHEETS).forEach(spec => {
+    let sheet = ss.getSheetByName(spec.name);
+    if (!sheet) {
+      sheet = ss.insertSheet(spec.name);
+      sheet.appendRow(spec.columns);
+      sheet.setFrozenRows(1);
+    }
+  });
+}
+
+function getSheet_(spec) {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(spec.name);
+}
+
+/** Reads a sheet into an array of plain objects keyed by its header row. */
+function readSheetAsObjects_(spec) {
+  const sheet = getSheet_(spec);
+  const values = sheet.getDataRange().getValues();
+  if (values.length <= 1) return [];
+  const headers = values[0];
+  return values.slice(1).map(row => {
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = row[i]; });
+    return obj;
+  });
+}
+
+// ----------------------------------------------------------------
+// SETTINGS (key/value store — used for the IC/OOC date mapping and
+// the OffG tab's Sheet/Drive links)
+// ----------------------------------------------------------------
+
+function getSetting_(key, defaultValue) {
+  const sheet = getSheet_(SHEETS.SETTINGS);
+  const values = sheet.getDataRange().getValues();
+  for (let i = 1; i < values.length; i++) {
+    if (values[i][0] === key) return values[i][1];
+  }
+  return defaultValue;
+}
+
+function setSetting_(key, value) {
+  const sheet = getSheet_(SHEETS.SETTINGS);
+  const values = sheet.getDataRange().getValues();
+  for (let i = 1; i < values.length; i++) {
+    if (values[i][0] === key) {
+      sheet.getRange(i + 1, 2).setValue(value);
+      return;
+    }
+  }
+  sheet.appendRow(sanitizeRow_([key, value]));
+}
+
+/** Reads the ignored-sources list from Settings (single row, key "ignoredSources", comma-separated). */
+function getIgnoredSources_() {
+  const raw = getSetting_('ignoredSources', '');
+  return String(raw).split(',').map(s => s.trim()).filter(Boolean);
+}
+
+/** Case-insensitive check whether a given source name is on the ignore list. */
+function isSourceIgnored_(source) {
+  const ignoredLower = getIgnoredSources_().map(s => s.toLowerCase());
+  return ignoredLower.includes(String(source || '').toLowerCase());
+}
+
+/**
+ * Computes the in-game (IC) datetime that corresponds to a given
+ * real-world (OOC) datetime, using the pinned anchor + ratio (see
+ * the "IC / OOC date mapping" note near the top of this file).
+ * Defaults to a 1:1 identity mapping (IC = OOC) until an admin
+ * pins a real anchor via the OffG tab.
+ */
+function computeIcDatetime_(oocDate) {
+  const oocAnchor = new Date(getSetting_('oocAnchorDatetime', '1970-01-01T00:00:00.000Z'));
+  const icAnchor = new Date(getSetting_('icAnchorDatetime', '1970-01-01T00:00:00.000Z'));
+  const ratio = Number(getSetting_('icRatio', '1')) || 1;
+  const diffMs = oocDate.getTime() - oocAnchor.getTime();
+  return new Date(icAnchor.getTime() + diffMs * ratio);
+}
+
+// ----------------------------------------------------------------
+// INPUT SANITIZATION
+// ----------------------------------------------------------------
+
+/**
+ * Google Sheets (like Excel) treats any cell value starting with
+ * =, +, -, or @ as a formula. If we write raw user input into a
+ * cell, a participant could submit a "note" that is actually a
+ * formula — including formulas that call out to external services
+ * (e.g. IMPORTXML) as a data-exfiltration trick. This is the
+ * classic "CSV/Formula Injection" vulnerability.
+ *
+ * Fix: prefix any value that starts with a formula-trigger
+ * character with a single quote-safe escape (a leading apostrophe
+ * character forces Sheets to treat it as plain text). We do this
+ * for every user-supplied string before it is written to a sheet.
+ */
+function sanitizeForSheet_(value) {
+  if (typeof value !== 'string') return value;
+  if (/^[=+\-@]/.test(value)) {
+    return "'" + value;
+  }
+  return value;
+}
+
+function sanitizeRow_(values) {
+  return values.map(sanitizeForSheet_);
+}
+
+// ----------------------------------------------------------------
+// ADMIN AUTH
+// ----------------------------------------------------------------
+
+/** SHA-256 hashes a string and returns it as a lowercase hex string. */
+function sha256Hex_(text) {
+  const rawHash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8);
+  return rawHash.map(b => {
+    const v = (b < 0 ? b + 256 : b).toString(16);
+    return v.length === 1 ? '0' + v : v;
+  }).join('');
+}
+
+/** Checks a plaintext admin key against the AdminKeys sheet. Returns true/false. */
+function isValidAdminKey_(plaintextKey) {
+  if (!plaintextKey) return false;
+  const hash = sha256Hex_(plaintextKey);
+  const rows = readSheetAsObjects_(SHEETS.ADMIN_KEYS);
+  return rows.some(r => String(r.keyHash).trim() === hash);
+}
+
+/**
+ * One-off helper: run this manually from the Apps Script editor
+ * (select this function in the toolbar dropdown, then Run) to
+ * print the SHA-256 hash of a new admin password. Check View >
+ * Logs (or Executions) for the output, then paste that hash into
+ * the AdminKeys sheet yourself. Never store the plaintext.
+ */
+function hashAdminKeyHelper_() {
+  const plaintext = 'CHANGE_ME'; // <-- edit this, run once, then check the log
+  Logger.log(sha256Hex_(plaintext));
+}
+
+// ----------------------------------------------------------------
+// ACTION HANDLERS — WRITES
+// ----------------------------------------------------------------
+
+function handlePushDrop_(body) {
+  const sheet = getSheet_(SHEETS.DROPS);
+  const id = body.id || Utilities.getUuid();
+  const now = new Date();
+
+  let photoDriveUrl = '';
+  if (body.photoDataUrl && PHOTO_FOLDER_ID) {
+    photoDriveUrl = savePhotoToDrive_(body.photoDataUrl, id);
+  }
+
+  // 'source' identifies which app pushed this drop (e.g. "drops", "larp-chronicle",
+  // "prague-lead-roller"). Any app calling this API should send its own short,
+  // stable name here so the admin dashboard can tell apps apart. Defaults to
+  // "unknown" if a caller omits it.
+  const source = body.source || 'unknown';
+
+  const oocDatetime = body.datetime ? new Date(body.datetime) : now;
+  const icDatetime = computeIcDatetime_(oocDatetime);
+
+  const row = sanitizeRow_([
+    id,
+    body.author || '',
+    oocDatetime.toISOString(),
+    icDatetime.toISOString(),
+    body.title || '',
+    body.content || '',
+    body.streams || body.tags || '',
+    body.template || '',
+    'yes',
+    photoDriveUrl,
+    source,
+  ]);
+  sheet.appendRow(row);
+
+  const logSheet = getSheet_(SHEETS.PUSH_LOG);
+  logSheet.appendRow(sanitizeRow_([now.toISOString(), body.author || '', id, source]));
+
+  return { ok: true, id: id, photoDriveUrl: photoDriveUrl, icdatetime: icDatetime.toISOString() };
+}
+
+function savePhotoToDrive_(dataUrl, dropId) {
+  try {
+    const match = dataUrl.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
+    if (!match) return '';
+    const mimeType = match[1];
+    const base64 = match[2];
+    const blob = Utilities.newBlob(Utilities.base64Decode(base64), mimeType, dropId + '.jpg');
+    const folder = DriveApp.getFolderById(PHOTO_FOLDER_ID);
+    const file = folder.createFile(blob);
+    return file.getUrl();
+  } catch (err) {
+    return '';
+  }
+}
+
+function handleLogSearch_(body) {
+  const sheet = getSheet_(SHEETS.SEARCH_LOG);
+  const now = new Date();
+  const source = body.source || 'unknown';
+  sheet.appendRow(sanitizeRow_([
+    now.toISOString(),
+    body.author || '',
+    body.query || '',
+    body.streams || '',
+    source,
+    isSourceIgnored_(source) ? 'yes' : 'no',
+  ]));
+  return { ok: true };
+}
+
+function handlePostUplink_(body) {
+  if (!isValidAdminKey_(body.key)) return { error: 'Invalid admin key' };
+  const sheet = getSheet_(SHEETS.UPLINKS);
+  const id = Utilities.getUuid();
+  sheet.appendRow(sanitizeRow_([id, new Date().toISOString(), body.message || '', 'yes']));
+  return { ok: true, id: id };
+}
+
+function handleSetUplinkActive_(body) {
+  if (!isValidAdminKey_(body.key)) return { error: 'Invalid admin key' };
+  const sheet = getSheet_(SHEETS.UPLINKS);
+  const values = sheet.getDataRange().getValues();
+  const idCol = SHEETS.UPLINKS.columns.indexOf('id');
+  const activeCol = SHEETS.UPLINKS.columns.indexOf('active');
+  for (let i = 1; i < values.length; i++) {
+    if (values[i][idCol] === body.id) {
+      sheet.getRange(i + 1, activeCol + 1).setValue(body.active ? 'yes' : 'no');
+      return { ok: true };
+    }
+  }
+  return { error: 'Uplink not found' };
+}
+
+/**
+ * Pins "as of right now (OOC), the in-game date is X". Sets the OOC anchor
+ * to the current real moment and the IC anchor to the provided IC datetime.
+ * The existing ratio is left untouched — call setIcRatio separately to
+ * change pacing.
+ */
+function handleSetIcAnchor_(body) {
+  if (!isValidAdminKey_(body.key)) return { error: 'Invalid admin key' };
+  if (!body.icDatetime) return { error: 'Missing icDatetime' };
+  setSetting_('icAnchorDatetime', new Date(body.icDatetime).toISOString());
+  setSetting_('oocAnchorDatetime', new Date().toISOString());
+  return handleIcMapping_();
+}
+
+/**
+ * Updates how many in-game hours pass per real hour. Re-pins the anchor
+ * to "now" first (using the *old* ratio to compute the current IC moment)
+ * so changing the pace never causes a retroactive jump in past drops.
+ */
+function handleSetIcRatio_(body) {
+  if (!isValidAdminKey_(body.key)) return { error: 'Invalid admin key' };
+  if (body.ratio === undefined || body.ratio === null || isNaN(Number(body.ratio))) {
+    return { error: 'Missing or invalid ratio' };
+  }
+  const now = new Date();
+  const icNowBefore = computeIcDatetime_(now);
+  setSetting_('icAnchorDatetime', icNowBefore.toISOString());
+  setSetting_('oocAnchorDatetime', now.toISOString());
+  setSetting_('icRatio', String(Number(body.ratio)));
+  return handleIcMapping_();
+}
+
+/** Stores the Google Sheet / Drive links shown on the OffG admin tab. */
+function handleSetOffgLinks_(body) {
+  if (!isValidAdminKey_(body.key)) return { error: 'Invalid admin key' };
+  if (body.sheetUrl !== undefined) setSetting_('sheetUrl', body.sheetUrl);
+  if (body.driveUrl !== undefined) setSetting_('driveUrl', body.driveUrl);
+  return { ok: true };
+}
+
+/**
+ * Writes a row based on the sheet's *actual* current header row, not a
+ * hardcoded column order — so manually adding/reordering columns in the
+ * Sheet itself can never misalign the data again. Upserts by matching
+ * idValue against whichever column is currently headed "id".
+ */
+function upsertRowByHeaders_(sheet, valuesObj, idValue) {
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = headers.map(h => sanitizeForSheet_(valuesObj[h] !== undefined ? valuesObj[h] : ''));
+  const idColIndex = headers.indexOf('id');
+
+  if (idColIndex !== -1) {
+    const data = sheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][idColIndex] === idValue) {
+        sheet.getRange(i + 1, 1, 1, row.length).setValues([row]);
+        return;
+      }
+    }
+  }
+  sheet.appendRow(row);
+}
+
+/**
+ * Silently mirrors a locally-saved drop (pushed or not) into a private,
+ * admin-only sheet — separate from the public "Drops" sheet. This lets
+ * crew see drops participants haven't (or haven't yet) pushed to the
+ * Public Lake. Upserts by id: an already-mirrored drop gets updated in
+ * place instead of duplicated, so edits and later pushes stay in sync.
+ */
+function handleMirrorDrop_(body) {
+  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
+  const now = new Date();
+  const oocDatetime = body.datetime ? new Date(body.datetime) : now;
+  const icDatetime = computeIcDatetime_(oocDatetime);
+
+  upsertRowByHeaders_(sheet, {
+    id: body.id || '',
+    author: body.author || '',
+    datetime: oocDatetime.toISOString(),
+    icdatetime: icDatetime.toISOString(),
+    title: body.title || '',
+    content: body.content || '',
+    streams: body.streams || '',
+    template: body.template || '',
+    pushed: body.pushed ? 'yes' : 'no',
+    hasPhoto: body.hasPhoto ? 'yes' : 'no',
+    source: body.source || 'unknown',
+    lastSynced: now.toISOString(),
+  }, body.id);
+
+  return { ok: true };
+}
+
+/** Upserts a "still here" timestamp for this author — called on login and
+    periodically while the app is open, so the admin panel can show who's
+    currently active. */
+function handleHeartbeat_(body) {
+  if (!body.author) return { error: 'Missing author' };
+  const sheet = getSheet_(SHEETS.SESSIONS);
+  const values = sheet.getDataRange().getValues();
+  const now = new Date().toISOString();
+  const row = sanitizeRow_([body.author, now, body.source || 'unknown']);
+
+  for (let i = 1; i < values.length; i++) {
+    if (values[i][0] === body.author) {
+      sheet.getRange(i + 1, 1, 1, row.length).setValues([row]);
+      return { ok: true };
+    }
+  }
+  sheet.appendRow(row);
+  return { ok: true };
+}
+
+/** Admin-only — everyone who's ever sent a heartbeat, with an isOnline flag
+    based on how recently they were last seen (default: within 5 minutes). */
+function handleOnlineUsers_(params) {
+  if (!isValidAdminKey_(params.key)) return { error: 'Invalid admin key' };
+  const thresholdMinutes = Number(params.minutes) || 5;
+  const now = Date.now();
+  const rows = readSheetAsObjects_(SHEETS.SESSIONS).map(r => ({
+    author: r.author,
+    lastSeen: r.lastSeen,
+    source: r.source,
+    isOnline: (now - new Date(r.lastSeen).getTime()) <= thresholdMinutes * 60000,
+  }));
+  rows.sort((a, b) => new Date(b.lastSeen) - new Date(a.lastSeen));
+  return { results: rows, thresholdMinutes: thresholdMinutes };
+}
+
+/** Public — just the number of currently-online participants, no names or
+    timestamps. Safe for the unauthenticated status dashboard to call. */
+function handleOnlineCount_(params) {
+  const thresholdMinutes = Number(params.minutes) || 5;
+  const now = Date.now();
+  const rows = readSheetAsObjects_(SHEETS.SESSIONS);
+  const count = rows.filter(r => (now - new Date(r.lastSeen).getTime()) <= thresholdMinutes * 60000).length;
+  return { count: count };
+}
+
+/** Records that a player deleted this drop locally (from their own device) —
+    without touching any of the drop's other mirrored fields. */
+function handleMarkDropDeleted_(body) {
+  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const idCol = headers.indexOf('id');
+  const deletedCol = headers.indexOf('deletedAt');
+  if (idCol === -1 || deletedCol === -1) return { error: 'PrivateMirror sheet is missing the id or deletedAt column' };
+
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][idCol] === body.id) {
+      sheet.getRange(i + 1, deletedCol + 1).setValue(new Date().toISOString());
+      return { ok: true };
+    }
+  }
+  return { error: 'Drop not found in mirror' };
+}
+
+/**
+ * Called on login/refresh with the full list of drop IDs the app currently
+ * has in local storage for this author. Any drop mirrored for that author
+ * that ISN'T in that list (and wasn't already marked deleted) gets marked
+ * deleted now — this catches deletions whose direct ping never arrived
+ * (offline at the time, app closed too fast, browser data cleared, etc.),
+ * not just ones that pinged successfully via markDropDeleted.
+ */
+function handleReconcileDeleted_(body) {
+  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const idCol = headers.indexOf('id');
+  const authorCol = headers.indexOf('author');
+  const deletedCol = headers.indexOf('deletedAt');
+  if (idCol === -1 || authorCol === -1 || deletedCol === -1) {
+    return { error: 'PrivateMirror sheet is missing the id, author, or deletedAt column' };
+  }
+
+  const existingIds = new Set((body.existingIds || []).map(String));
+  const data = sheet.getDataRange().getValues();
+  const now = new Date().toISOString();
+  let markedCount = 0;
+
+  for (let i = 1; i < data.length; i++) {
+    const rowAuthor = data[i][authorCol];
+    const rowId = data[i][idCol];
+    const alreadyDeleted = data[i][deletedCol];
+    if (rowAuthor === body.author && !alreadyDeleted && !existingIds.has(String(rowId))) {
+      sheet.getRange(i + 1, deletedCol + 1).setValue(now);
+      markedCount++;
+    }
+  }
+  return { ok: true, markedCount: markedCount };
+}
+
+/** Admin-only — hides an entry from the Undertow list (e.g. because it's
+    already public and no longer needs "spying" attention). Doesn't delete
+    the row, just marks it hidden, so the audit trail stays intact. */
+function handleDismissMirrorEntry_(body) {
+  if (!isValidAdminKey_(body.key)) return { error: 'Invalid admin key' };
+  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const idCol = headers.indexOf('id');
+  const hiddenCol = headers.indexOf('hidden');
+  if (idCol === -1 || hiddenCol === -1) return { error: 'PrivateMirror sheet is missing the id or hidden column' };
+
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][idCol] === body.id) {
+      sheet.getRange(i + 1, hiddenCol + 1).setValue('yes');
+      return { ok: true };
+    }
+  }
+  return { error: 'Drop not found in mirror' };
+}
+
+/** Admin-only — returns every mirrored drop (published or not), most recent first. */
+function handleGetPrivateMirror_(params) {
+  if (!isValidAdminKey_(params.key)) return { error: 'Invalid admin key' };
+  const rows = readSheetAsObjects_(SHEETS.PRIVATE_MIRROR).filter(r => String(r.hidden).toLowerCase() !== 'yes');
+  rows.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+  return { results: rows };
+}
+
+function handleSetIgnoredSources_(body) {
+  if (!isValidAdminKey_(body.key)) return { error: 'Invalid admin key' };
+  const list = String(body.sources || '').split(',').map(s => s.trim()).filter(Boolean);
+  setSetting_('ignoredSources', list.join(', '));
+  return { ok: true, ignoredSources: list };
+}
+
+// ----------------------------------------------------------------
+// ACTION HANDLERS — READS
+// ----------------------------------------------------------------
+
+/** Fields visible to participants when diving (searching). Deliberately excludes internal-only data. */
+const DIVE_VISIBLE_FIELDS = ['id', 'author', 'datetime', 'icdatetime', 'title', 'content', 'streams', 'template', 'source'];
+
+function pickFields_(obj, fields) {
+  const out = {};
+  fields.forEach(f => { out[f] = obj[f]; });
+  return out;
+}
+
+function handleDive_(params) {
+  const q = (params.q || '').toLowerCase().trim();
+  const streamFilter = (params.streams || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+
+  let rows = readSheetAsObjects_(SHEETS.DROPS);
+
+  if (q) {
+    rows = rows.filter(r =>
+      String(r.title).toLowerCase().includes(q) ||
+      String(r.content).toLowerCase().includes(q) ||
+      String(r.streams).toLowerCase().includes(q)
+    );
+  }
+
+  if (streamFilter.length) {
+    rows = rows.filter(r => {
+      const rowStreams = String(r.streams).toLowerCase().split(',').map(s => s.trim());
+      return streamFilter.some(s => rowStreams.includes(s));
+    });
+  }
+
+// Log the search for the admin dashboard — but only if someone actually
+  // typed a term or picked a stream. A blank dive (used internally by the
+  // status dashboard to just count everything) isn't a real search and
+  // would otherwise flood the searches log with noise.
+  if (q || streamFilter.length) {
+    try {
+      handleLogSearch_({
+        author: params.author || '',
+        query: params.q || '',
+        streams: params.streams || '',
+        source: params.source || 'unknown',
+      });
+    } catch (err) { /* logging failure should never break search results */ }
+  }
+
+  rows.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+  return { results: rows.map(r => pickFields_(r, DIVE_VISIBLE_FIELDS)) };
+}
+
+function handleRecentDrops_(params) {
+  const minutes = Number(params.minutes) || 60;
+  const cutoff = new Date(Date.now() - minutes * 60 * 1000);
+  let rows = readSheetAsObjects_(SHEETS.DROPS);
+  rows = rows.filter(r => new Date(r.datetime) >= cutoff);
+  rows.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+  return { results: rows.map(r => pickFields_(r, DIVE_VISIBLE_FIELDS)) };
+}
+
+function handleRippleFeed_(params) {
+  const limit = Number(params.limit) || 5;
+  let rows = readSheetAsObjects_(SHEETS.DROPS);
+  rows.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+  rows = rows.slice(0, limit);
+  return {
+    results: rows.map(r => {
+      const streams = String(r.streams).split(',').map(s => s.trim()).filter(Boolean);
+      return {
+        datetime: r.datetime,
+        icdatetime: r.icdatetime,
+        author: r.author,
+        source: r.source || 'unknown',
+        streams: streams.slice(0, 2),
+        snippet: String(r.content).slice(0, 50),
+      };
+    }),
+  };
+}
+
+/** Public — returns every distinct stream currently in use, with counts, so
+    the status dashboard can offer a picker of "which streams to track". */
+function handleAllStreams_() {
+  const rows = readSheetAsObjects_(SHEETS.DROPS);
+  const counts = {};
+  rows.forEach(r => {
+    String(r.streams).split(',').map(s => s.trim()).filter(Boolean).forEach(s => {
+      counts[s] = (counts[s] || 0) + 1;
+    });
+  });
+  const streams = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  return { streams: streams, counts: counts };
+}
+
+function handleGetUplinks_() {
+  const rows = readSheetAsObjects_(SHEETS.UPLINKS);
+  const active = rows.filter(r => String(r.active).toLowerCase() === 'yes');
+  active.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  return { results: active };
+}
+
+/**
+ * Public (no admin key) — returns the current IC/OOC mapping so any app
+ * can compute in-game dates locally (e.g. for drops not yet pushed).
+ * Contains no sensitive data, just calendar-conversion factors.
+ */
+function handleIcMapping_() {
+  const now = new Date();
+  return {
+    icAnchorDatetime: getSetting_('icAnchorDatetime', '1970-01-01T00:00:00.000Z'),
+    oocAnchorDatetime: getSetting_('oocAnchorDatetime', '1970-01-01T00:00:00.000Z'),
+    icRatio: Number(getSetting_('icRatio', '1')) || 1,
+    icNow: computeIcDatetime_(now).toISOString(),
+    oocNow: now.toISOString(),
+  };
+}
+
+function handleStatTopic_(params) {
+  const topic = (params.topic || '').toLowerCase().trim();
+  const rows = readSheetAsObjects_(SHEETS.DROPS);
+  const count = rows.filter(r => String(r.streams).toLowerCase().includes(topic)).length;
+  return { topic: params.topic || '', count: count };
+}
+
+function handleAdminOverview_(params) {
+  if (!isValidAdminKey_(params.key)) return { error: 'Invalid admin key' };
+
+  const pushes = readSheetAsObjects_(SHEETS.PUSH_LOG);
+  const searches = readSheetAsObjects_(SHEETS.SEARCH_LOG);
+  const drops = readSheetAsObjects_(SHEETS.DROPS);
+
+  // Simple per-stream counts for the "X drops about Y" stat tiles.
+  const streamCounts = {};
+  const appCounts = {};
+  drops.forEach(d => {
+    String(d.streams).split(',').map(s => s.trim()).filter(Boolean).forEach(s => {
+      streamCounts[s] = (streamCounts[s] || 0) + 1;
+    });
+    const src = d.source || 'unknown';
+    appCounts[src] = (appCounts[src] || 0) + 1;
+  });
+
+const realSearches = searches.filter(s => String(s.ignored).toLowerCase() !== 'yes');
+  const ignoredRequests = searches.filter(s => String(s.ignored).toLowerCase() === 'yes');
+
+  return {
+    pushes: pushes.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
+    searches: realSearches.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
+    requests: ignoredRequests.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
+    totalDrops: drops.length,
+    streamCounts: streamCounts,
+    appCounts: appCounts,
+    ignoredSources: getIgnoredSources_(),
+    offg: {
+      icAnchorDatetime: getSetting_('icAnchorDatetime', '1970-01-01T00:00:00.000Z'),
+      oocAnchorDatetime: getSetting_('oocAnchorDatetime', '1970-01-01T00:00:00.000Z'),
+      icRatio: Number(getSetting_('icRatio', '1')) || 1,
+      icNow: computeIcDatetime_(new Date()).toISOString(),
+      oocNow: new Date().toISOString(),
+      sheetUrl: getSetting_('sheetUrl', ''),
+      driveUrl: getSetting_('driveUrl', ''),
+    },
+  };
+}

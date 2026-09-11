@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<!--
+  ================================================================
+  DROPS — status dashboard (passive display)
+  ================================================================
+  A single-file, auto-refreshing dashboard meant to run unattended
+  on a TV screen or touch-table. Shows live datalake stats, the
+  last hour of activity, and a scrolling ticker of the most recent
+  drops. No login — this is meant to be visible to everyone in the
+  room, so don't show anything here you wouldn't want on a big
+  screen.
+
+  Vibecoded by Roos with Claude (Anthropic, model: Claude Sonnet 5)
+  and Gemini, for Frontier LARP. Open source — use it, fork it,
+  remix it. See drops.html's hidden Devnotes screen (or Code.gs)
+  for backend setup details.
+
+  DEVELOPER QUICK-START
+  ─────────────────────
+  1. Fill in APPS_SCRIPT_URL and TRACKED_STREAMS below.
+  2. Open this file full-screen on the display device (a browser's
+     full-screen mode, F11, or an old tablet in kiosk mode all work).
+  3. Leave it open — it refreshes itself every REFRESH_SECONDS.
+  ================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Drops — Status</title>
+<style>
+  :root {
+    --bg:           #0a1416;
+    --surface:      #0f1b1e;
+    --surface-2:    #13282c;
+    --border:       #1f3a3f;
+    --accent:       #3aa0ff;
+    --accent-dim:   #1a3a52;
+    --accent-muted: #0f2a3d;
+    --text:         #d7f0f2;
+    --text-muted:   #5f8890;
+    --warning:      #ffb454;
+    --radius: 2px;
+    --font-mono: 'Courier New', Courier, monospace;
+  }
+  [data-theme="light"] {
+    --bg: #eef4f5; --surface: #ffffff; --surface-2: #e3edee; --border: #b9d2d6;
+    --accent: #1560c4; --accent-dim: #cfe3f7; --accent-muted: #dbeaf9;
+    --text: #0d2326; --text-muted: #547077; --warning: #b8791f;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-mono);
+    overflow: hidden; touch-action: manipulation;
+  }
+
+  #ripple-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.4; }
+
+  #dash {
+    position: relative; z-index: 1; height: 100dvh; display: flex; flex-direction: column;
+  }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 32px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  header h1 {
+    font-size: 1.5rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent);
+  }
+  header .sub { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
+  #theme-btn {
+    background: none; border: 1px solid var(--border); color: var(--text-muted);
+    padding: 10px 16px; border-radius: var(--radius); cursor: pointer; font-family: var(--font-mono);
+    font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; min-height: 44px;
+  }
+
+  main {
+    flex: 1; overflow: hidden; display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px;
+    padding: 24px 32px;
+  }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; overflow-y: auto; display: flex; flex-direction: column;
+  }
+  .panel-title {
+    font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted);
+    margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+
+  /* ── Stat tiles ── */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .tile {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; text-align: center;
+  }
+  .tile .num { font-size: 1.8rem; font-weight: 700; color: var(--accent); line-height: 1; }
+  .tile .label { font-size: 0.68rem; color: var(--text-muted); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  /* ── Recent activity list ── */
+  .activity-item { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+  .activity-item:last-child { border-bottom: none; }
+  .activity-top { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 0.72rem; margin-bottom: 3px; }
+  .activity-streams { color: var(--accent); }
+
+  .empty-state { color: var(--text-muted); font-size: 0.85rem; padding: 24px 0; text-align: center; }
+
+  /* ── Countdown ring ── */
+  #countdown-wrap {
+    position: fixed; right: 28px; bottom: 64px; width: 64px; height: 64px; z-index: 5;
+  }
+  #countdown-wrap svg { transform: rotate(-90deg); width: 64px; height: 64px; }
+  #countdown-wrap circle { fill: none; stroke-width: 4; }
+  .ring-bg { stroke: var(--border); }
+  .ring-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+  #countdown-label {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 0.7rem; color: var(--text-muted);
+  }
+
+  /* ── Lichtkrant / ticker ── */
+  #ticker-bar {
+    height: 48px; background: var(--surface); border-top: 1px solid var(--border);
+    display: flex; align-items: center; overflow: hidden; flex-shrink: 0; position: relative;
+  }
+  #ticker-track {
+    display: inline-flex; white-space: nowrap; padding-left: 100%;
+    animation: ticker-scroll 90s linear infinite;
+  }
+  @keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+  .ticker-item { display: inline-flex; align-items: center; gap: 10px; padding: 0 28px; font-size: 0.85rem; }
+  .ticker-sep { color: var(--border); }
+  .ticker-streams { color: var(--accent); }
+  .ticker-author { color: var(--text-muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    #ticker-track { animation: none; }
+  }
+
+/*--klikbare tegel en modal --*/
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 50;
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; max-width: 480px; width: 100%; max-height: 80vh; display: flex; flex-direction: column;
+  }
+  .modal-scroll { overflow-y: auto; flex: 1; margin: 12px 0; }
+  .modal-actions { display: flex; gap: 10px; }
+  .btn-modal {
+    flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+    color: var(--text-muted); font-family: var(--font-mono); font-size: 0.8rem; text-transform: uppercase;
+    letter-spacing: 0.04em; cursor: pointer; min-height: 40px;
+  }
+  .btn-modal-primary { color: var(--accent); border-color: var(--accent); }
+  .picker-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); font-size: 0.85rem;
+  }
+  .picker-row input { width: 18px; height: 18px; }
+  .tile.clickable { cursor: pointer; }
+  .tile.clickable:hover { border-color: var(--accent); }
+</style>
+</head>
+<body>
+
+<svg id="ripple-bg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g fill="none" stroke="var(--accent)" stroke-opacity="0.06">
+    <circle cx="1300" cy="160" r="80"/><circle cx="1300" cy="160" r="160"/><circle cx="1300" cy="160" r="240"/>
+    <circle cx="200" cy="800" r="60"/><circle cx="200" cy="800" r="130"/>
+  </g>
+</svg>
+
+<div id="dash">
+  <header>
+    <div>
+      <h1>Drops // Datalake Status</h1>
+      <div class="sub" id="last-updated">Loading...</div>
+      <div class="sub" id="ic-date-header">Date: —</div>
+    </div>
+    <button id="theme-btn" onclick="toggleTheme()">Light mode</button>
+  </header>
+
+  <main>
+    <div class="panel">
+      <div class="panel-title">[ Datalake overview ]</div>
+      <div class="tiles" id="tiles-container"></div>
+      <div class="panel-title">[ Last hour, abbreviated ]</div>
+      <div id="recent-container" style="flex:1; overflow-y:auto"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title" style="display:flex; align-items:center; justify-content:space-between">
+        <span>[ Tracked streams - Click to show relevant drops ]</span>
+        <button class="btn-sm" id="edit-streams-btn" onclick="openStreamPicker()" style="background:none;border:1px solid var(--border);color:var(--text-muted);border-radius:var(--radius);padding:4px 8px;cursor:pointer;font-family:var(--font-mono);min-height:32px">✎ Edit</button>
+      </div>
+      <div id="stream-tiles" class="tiles"></div>
+      <div class="panel-title">[ Current waves ]</div>
+      <div id="uplink-container"></div>
+    </div>
+  </main>
+
+  <!-- Stream picker modal -->
+  <div id="stream-picker-overlay" class="modal-overlay">
+    <div class="modal-box">
+      <div class="panel-title">[ Choose tracked streams ]</div>
+      <div id="stream-picker-list" class="modal-scroll"></div>
+      <div class="modal-actions">
+        <button class="btn-modal btn-modal-primary" onclick="saveTrackedStreams()">Save</button>
+        <button class="btn-modal" onclick="closeStreamPicker()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stream drops modal (click a tracked-stream tile) -->
+  <div id="stream-drops-overlay" class="modal-overlay">
+    <div class="modal-box">
+      <div class="panel-title" id="stream-drops-title">[ Drops ]</div>
+      <div id="stream-drops-list" class="modal-scroll"></div>
+      <div class="modal-actions">
+        <button class="btn-modal" onclick="closeStreamDrops()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ticker-bar">
+    <div id="ticker-track"></div>
+  </div>
+</div>
+
+<div id="countdown-wrap">
+  <svg viewBox="0 0 64 64">
+    <circle class="ring-bg" cx="32" cy="32" r="28"></circle>
+    <circle class="ring-fg" id="ring-fg" cx="32" cy="32" r="28"></circle>
+  </svg>
+  <div id="countdown-label">60</div>
+</div>
+
+<script>
+/* ================================================================
+   === OPERATOR CONFIGURATION ===
+   ================================================================ */
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwHSRUUmbAeda-qbotz98DiTZkocWsf4mSW1xmsVx_8BsoCBbelFRFxwEBky6d1EpA5/exec';   // Same Apps Script Web App URL as drops.html
+const REFRESH_SECONDS = 60;   // How often the dashboard refreshes
+// Default streams/topics tracked before anyone has customized this on this
+// device. Once someone saves a selection via the "✎ Edit" picker, that
+// selection (stored in localStorage) takes over — this array is just the
+// starting point for a fresh browser/tablet.
+const DEFAULT_TRACKED_STREAMS = ['corruption', 'docks', 'occult'];
+
+function loadTrackedStreams() {
+  try {
+    const raw = localStorage.getItem('drops_status_tracked_streams');
+    return raw ? JSON.parse(raw) : DEFAULT_TRACKED_STREAMS.slice();
+  } catch (err) {
+    return DEFAULT_TRACKED_STREAMS.slice();
+  }
+}
+
+let trackedStreams = loadTrackedStreams();
+
+/* ================================================================
+   HELPERS
+   ================================================================ */
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str == null ? '' : String(str);
+  return div.innerHTML;
+}
+
+function formatTime(iso) {
+  try {
+    return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  } catch (err) { return iso; }
+}
+
+/** Full date+time — used for in-game (IC) dates, which can span different
+    calendar days than the real-world clock, unlike the OOC-only formatTime(). */
+function formatIcFull(iso) {
+  try { return new Date(iso).toLocaleString(); } catch (err) { return iso; }
+}
+
+const SOURCE_NAME = 'drops-status'; // identificeert dit dashboard bij alle calls
+
+async function apiGet(action, params) {
+  const url = new URL(APPS_SCRIPT_URL);
+  url.searchParams.set('action', action);
+  url.searchParams.set('source', SOURCE_NAME);
+  Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
+  const res = await fetch(url.toString());
+  return res.json();
+}
+
+/* ================================================================
+   THEME
+   ================================================================ */
+function toggleTheme() {
+  const isLight = document.body.getAttribute('data-theme') === 'light';
+  const next = isLight ? 'dark' : 'light';
+  document.body.setAttribute('data-theme', next);
+  document.getElementById('theme-btn').textContent = next === 'light' ? 'Dark mode' : 'Light mode';
+  localStorage.setItem('drops_status_theme', next);
+}
+(function restoreTheme() {
+  const saved = localStorage.getItem('drops_status_theme') || 'dark';
+  document.body.setAttribute('data-theme', saved);
+  document.getElementById('theme-btn').textContent = saved === 'light' ? 'Dark mode' : 'Light mode';
+})();
+
+/* ================================================================
+   DASHBOARD REFRESH
+   ================================================================ */
+async function refreshDashboard() {
+  if (!APPS_SCRIPT_URL) {
+    document.getElementById('last-updated').textContent = 'Backend not configured — set APPS_SCRIPT_URL.';
+    return;
+  }
+
+  document.getElementById('last-updated').textContent = 'Updating...';
+
+  try {
+    const [recent, ripple, icMapping] = await Promise.all([
+      apiGet('recentDrops', { minutes: 60 }),
+      apiGet('rippleFeed', { limit: 5 }),
+      apiGet('icMapping', {}),
+    ]);
+
+    renderRecent(recent.results || []);
+    renderTicker(ripple.results || []);
+    await renderStreamTiles();
+    await renderOverviewTiles(recent.results || []);
+    await renderUplinks();
+
+    document.getElementById('ic-date-header').textContent = icMapping && icMapping.icNow
+      ? 'Date: ' + formatIcFull(icMapping.icNow)
+      : 'Date: unavailable';
+
+    document.getElementById('last-updated').textContent = 'Last updated ' + new Date().toLocaleTimeString();
+  } catch (err) {
+    document.getElementById('last-updated').textContent = 'Update failed — ' + err.message;
+  }
+}
+
+function renderRecent(items) {
+  const container = document.getElementById('recent-container');
+  if (!items.length) {
+    container.innerHTML = '<div class="empty-state">No drops in the last hour.</div>';
+    return;
+  }
+  container.innerHTML = items.map(r => `
+    <div class="activity-item">
+      <div class="activity-top">
+        <span>${escapeHtml(formatIcFull(r.icdatetime || r.datetime))} · ${escapeHtml(r.author)}</span>
+        <span class="activity-streams">${escapeHtml((r.streams||'').split(',').slice(0,2).join(' '))}</span>
+      </div>
+      <div>${escapeHtml(r.title)}</div>
+    </div>
+  `).join('');
+}
+
+async function renderOverviewTiles(recentItems) {
+  const container = document.getElementById('tiles-container');
+  // Total drops overall via a broad dive (empty query returns everything).
+  let total = '—';
+  try {
+    const all = await apiGet('dive', { q: '', streams: '' });
+    total = (all.results || []).length;
+  } catch (err) { /* leave as — on failure */ }
+
+  const activeAuthors = new Set(recentItems.map(r => r.author)).size;
+
+  let onlineCount = '—';
+  try {
+    const onlineData = await apiGet('onlineCount', {});
+    onlineCount = onlineData.count;
+  } catch (err) { /* leave as — on failure */ }
+
+  container.innerHTML = `
+    <div class="tile"><div class="num">${total}</div><div class="label">Total drops</div></div>
+    <div class="tile"><div class="num">${recentItems.length}</div><div class="label">Last hour</div></div>
+    <div class="tile"><div class="num">${activeAuthors}</div><div class="label">Active last hr</div></div>
+    <div class="tile"><div class="num">${onlineCount}</div><div class="label">Online now</div></div>
+  `;
+}
+
+async function renderStreamTiles() {
+  const container = document.getElementById('stream-tiles');
+  if (!trackedStreams.length) {
+    container.innerHTML = '<div class="empty-state">No streams tracked yet — tap ✎ Edit above.</div>';
+    return;
+  }
+  const results = await Promise.all(trackedStreams.map(topic => apiGet('statTopic', { topic })));
+  container.innerHTML = results.map(r => `
+    <div class="tile clickable" onclick="openStreamDrops('${escapeHtml(r.topic).replace(/'/g, "\\'")}')">
+      <div class="num">${r.count ?? 0}</div><div class="label">${escapeHtml(r.topic)}</div>
+    </div>
+  `).join('');
+}
+
+/* ================================================================
+   STREAM PICKER — choose which streams get a tile
+   ================================================================ */
+async function openStreamPicker() {
+  const overlay = document.getElementById('stream-picker-overlay');
+  const list = document.getElementById('stream-picker-list');
+  list.innerHTML = 'Loading streams...';
+  overlay.classList.add('open');
+
+  try {
+    const data = await apiGet('allStreams', {});
+    const allStreams = data.streams || [];
+    if (!allStreams.length) {
+      list.innerHTML = '<div class="empty-state">No streams found yet in the datalake.</div>';
+      return;
+    }
+    list.innerHTML = allStreams.map(s => `
+      <label class="picker-row">
+        <input type="checkbox" value="${escapeHtml(s)}" ${trackedStreams.includes(s) ? 'checked' : ''} />
+        ${escapeHtml(s)} <span style="color:var(--text-muted); margin-left:auto">${data.counts[s] || 0}</span>
+      </label>
+    `).join('');
+  } catch (err) {
+    list.innerHTML = '<div class="empty-state">Failed to load streams — ' + escapeHtml(err.message) + '</div>';
+  }
+}
+
+function closeStreamPicker() {
+  document.getElementById('stream-picker-overlay').classList.remove('open');
+}
+
+function saveTrackedStreams() {
+  const checked = [...document.querySelectorAll('#stream-picker-list input:checked')].map(el => el.value);
+  trackedStreams = checked;
+  localStorage.setItem('drops_status_tracked_streams', JSON.stringify(trackedStreams));
+  closeStreamPicker();
+  renderStreamTiles();
+}
+
+/* ================================================================
+   STREAM DROPS — click a tile to see every drop with that tag
+   ================================================================ */
+async function openStreamDrops(topic) {
+  const overlay = document.getElementById('stream-drops-overlay');
+  const list = document.getElementById('stream-drops-list');
+  document.getElementById('stream-drops-title').textContent = '[ Drops — ' + topic + ' ]';
+  list.innerHTML = 'Loading...';
+  overlay.classList.add('open');
+
+  try {
+    const data = await apiGet('dive', { q: '', streams: topic, source: 'drops-status' });
+    const results = data.results || [];
+    if (!results.length) {
+      list.innerHTML = '<div class="empty-state">No drops with this stream.</div>';
+      return;
+    }
+    list.innerHTML = results.map(r => `
+      <div class="activity-item">
+        <div class="activity-top">
+          <span>${escapeHtml(formatIcFull(r.icdatetime || r.datetime))} · ${escapeHtml(r.author)}</span>
+        </div>
+        <div>${escapeHtml(r.title)}</div>
+      </div>
+    `).join('');
+  } catch (err) {
+    list.innerHTML = '<div class="empty-state">Failed to load — ' + escapeHtml(err.message) + '</div>';
+  }
+}
+
+function closeStreamDrops() {
+  document.getElementById('stream-drops-overlay').classList.remove('open');
+}
+
+async function renderUplinks() {
+  const container = document.getElementById('uplink-container');
+  try {
+    const data = await apiGet('uplinks', {});
+    const items = data.results || [];
+    if (!items.length) { container.innerHTML = '<div class="empty-state">No active broadcasts.</div>'; return; }
+    container.innerHTML = items.map(u => `
+      <div class="activity-item"><div>${escapeHtml(u.message)}</div><div class="activity-top">${escapeHtml(formatTime(u.timestamp))}</div></div>
+    `).join('');
+  } catch (err) {
+    container.innerHTML = '<div class="empty-state">Uplink unavailable.</div>';
+  }
+}
+
+function renderTicker(items) {
+  const track = document.getElementById('ticker-track');
+  if (!items.length) {
+    track.innerHTML = '<div class="ticker-item">No recent drops yet.</div>';
+    return;
+  }
+  // Duplicate the sequence so the CSS scroll loop has no visible seam.
+  const html = items.map(r => `
+    <span class="ticker-item">
+      <span>${escapeHtml(formatIcFull(r.icdatetime || r.datetime))}</span>
+      <span class="ticker-sep">//</span>
+      <span class="ticker-streams">${(r.streams||[]).map(s => '#'+escapeHtml(s)).join(' ')}</span>
+      <span class="ticker-sep">//</span>
+      <span>"${escapeHtml(r.snippet)}${r.snippet && r.snippet.length >= 50 ? '…' : ''}"</span>
+      <span class="ticker-sep">—</span>
+      <span class="ticker-author">${escapeHtml(r.author)}</span>
+    </span>
+  `).join('<span class="ticker-sep">&nbsp;&nbsp;◦&nbsp;&nbsp;</span>');
+  track.innerHTML = html + html;
+}
+
+/* ================================================================
+   COUNTDOWN RING
+   ================================================================ */
+const RING_RADIUS = 28;
+const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+document.getElementById('ring-fg').style.strokeDasharray = RING_CIRC;
+
+let secondsLeft = REFRESH_SECONDS;
+function tickCountdown() {
+  secondsLeft -= 1;
+  if (secondsLeft <= 0) {
+    secondsLeft = REFRESH_SECONDS;
+    refreshDashboard();
+  }
+  const offset = RING_CIRC * (1 - secondsLeft / REFRESH_SECONDS);
+  document.getElementById('ring-fg').style.strokeDashoffset = offset;
+  document.getElementById('countdown-label').textContent = secondsLeft;
+}
+
+/* ================================================================
+   BOOT
+   ================================================================ */
+refreshDashboard();
+document.getElementById('ring-fg').style.strokeDashoffset = 0;
+setInterval(tickCountdown, 1000);
+
+// Tap anywhere (touch-table friendly) to force an immediate refresh.
+document.getElementById('dash').addEventListener('click', () => {
+  secondsLeft = REFRESH_SECONDS;
+  refreshDashboard();
+});
+</script>
+</body>
+</html>

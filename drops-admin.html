@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<!--
+  ================================================================
+  DROPS — admin dashboard
+  ================================================================
+  Single-file admin panel for crew: see who pushed what and when,
+  who searched for what and when, manage crew broadcasts ("uplinks"),
+  and see basic per-stream stats. Protected by a separate, stronger
+  admin password (never sent or stored in plaintext — see Code.gs).
+
+  Vibecoded by Roos with Claude (Anthropic, model: Claude Sonnet 5)
+  and Gemini, for Frontier LARP. Open source — use it, fork it,
+  remix it.
+
+  DEVELOPER QUICK-START
+  ─────────────────────
+  1. Fill in APPS_SCRIPT_URL below.
+  2. Set an admin password: run hashAdminKeyHelper_() in Code.gs
+     with your chosen password, then paste the printed hash into
+     the AdminKeys sheet (column A), with a label in column B.
+  3. Open this file, enter that password to log in.
+  ================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Drops — Admin</title>
+<style>
+  :root {
+    --bg: #0a1416; --surface: #0f1b1e; --surface-2: #13282c; --border: #1f3a3f;
+    --accent: #3aa0ff; --accent-muted: #0f2a3d; --text: #d7f0f2; --text-muted: #5f8890;
+    --danger: #ff6b6b; --success: #4ce0a0; --warning: #ffb454; --radius: 2px;
+    --font-mono: 'Courier New', Courier, monospace;
+  }
+  [data-theme="light"] {
+    --bg: #eef4f5; --surface: #ffffff; --surface-2: #e3edee; --border: #b9d2d6;
+    --accent: #1560c4; --accent-muted: #dbeaf9; --text: #0d2326; --text-muted: #547077;
+    --danger: #c0392b; --success: #1f8a5f; --warning: #b8791f;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { min-height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-mono); touch-action: manipulation; }
+  body { padding: 24px; max-width: 1100px; margin: 0 auto; }
+
+  h1 { font-size: 1.3rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+  .sub { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 24px; }
+
+  #login-view { max-width: 380px; margin: 80px auto; text-align: center; }
+  input[type="text"], input[type="password"] {
+    width: 100%; padding: 13px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-family: var(--font-mono); font-size: 1rem;
+    outline: none; margin-bottom: 12px; min-height: 44px;
+  }
+  input:focus { border-color: var(--accent); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 13px 20px; border: 1px solid transparent; border-radius: var(--radius);
+    font-family: var(--font-mono); font-size: 0.85rem; font-weight: 700; letter-spacing: 0.05em;
+    text-transform: uppercase; cursor: pointer; min-height: 46px; width: 100%;
+  }
+  .btn-primary { background: var(--accent); color: #04141c; }
+  .btn-secondary { background: var(--surface); color: var(--accent); border-color: var(--border); }
+  .btn-sm { width: auto; padding: 9px 14px; font-size: 0.72rem; min-height: 38px; }
+
+  #app-view { display: none; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+    color: var(--text-muted); font-family: var(--font-mono); font-size: 0.78rem; text-transform: uppercase;
+    letter-spacing: 0.05em; cursor: pointer; min-height: 44px;
+  }
+  .tab-btn.active { color: var(--accent); border-color: var(--accent); background: var(--accent-muted); }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .tile { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; text-align: center; }
+  .tile .num { font-size: 1.6rem; font-weight: 700; color: var(--accent); }
+  .tile .label { font-size: 0.65rem; color: var(--text-muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-muted); text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.06em; }
+  .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 12px; }
+
+  .field { margin-bottom: 16px; }
+  label { display: block; font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  textarea {
+    width: 100%; min-height: 90px; padding: 12px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-family: var(--font-mono); font-size: 0.9rem; resize: vertical;
+  }
+
+  .uplink-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .uplink-row:last-child { border-bottom: none; }
+  .status-bar { padding: 10px 14px; border-radius: var(--radius); font-size: 0.82rem; margin-bottom: 16px; display: none; }
+  .status-bar.error { background: rgba(255,107,107,0.12); border: 1px solid var(--danger); color: var(--danger); display: block; }
+  .status-bar.success { background: rgba(76,224,160,0.12); border: 1px solid var(--success); color: var(--success); display: block; }
+
+  .ignore-chip {
+    display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 6px 10px; font-size: 0.8rem;
+  }
+  .ignore-chip button {
+    background: none; border: none; color: var(--danger); cursor: pointer; font-size: 0.9rem; padding: 0; line-height: 1;
+  }
+
+  .filter-row { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .stream-filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .stream-filter-chip {
+    font-size: 0.75rem; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); color: var(--text-muted); cursor: pointer; user-select: none;
+  }
+  .stream-filter-chip.selected { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
+
+</style>
+</head>
+<body data-theme="dark">
+
+<div id="login-view">
+  <h1>Drops // Admin</h1>
+  <p class="sub">CLASSIFIED</p>
+  <div class="field">
+    <input type="password" id="admin-key-input" placeholder="Admin password" />
+  </div>
+  <div id="login-status" class="status-bar"></div>
+  <button class="btn btn-primary" onclick="handleAdminLogin()">Log in</button>
+</div>
+
+<div id="app-view">
+  <div class="topbar">
+    <div>
+      <h1>Drops // Admin</h1>
+      <div class="sub" id="overview-sub">—</div>
+    </div>
+    <button class="btn btn-secondary btn-sm" onclick="refreshAll()">Refresh</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-view="overview" onclick="setView('overview')">Overview</button>
+    <button class="tab-btn" data-view="publiclake" onclick="setView('publiclake')">Public Lake</button>
+    <button class="tab-btn" data-view="pushes" onclick="setView('pushes')">Pushes</button>
+    <button class="tab-btn" data-view="searches" onclick="setView('searches')">Searches</button>
+    <button class="tab-btn" data-view="uplinks" onclick="setView('uplinks')">Uplinks</button>
+    <button class="tab-btn" data-view="surfaced" onclick="setView('surfaced')">Surfaced</button>
+    <button class="tab-btn" data-view="undertow" onclick="setView('undertow')">Undertow</button>
+    <button class="tab-btn" data-view="offg" onclick="setView('offg')">OffG</button>
+  </div>
+
+  <section id="view-overview" class="view active">
+    <div class="tiles" id="overview-tiles"></div>
+    <div class="table-wrap" style="margin-bottom:20px">
+      <table>
+        <thead><tr><th>Stream</th><th>Drops</th></tr></thead>
+        <tbody id="stream-counts-body"></tbody>
+      </table>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>App (source)</th><th>Drops pushed</th></tr></thead>
+        <tbody id="app-counts-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-pushes" class="view">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Author</th><th>Drop ID</th><th>App</th></tr></thead>
+        <tbody id="pushes-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+<section id="view-searches" class="view">
+    <div class="table-wrap" style="margin-bottom:20px">
+      <table>
+        <thead><tr><th>Time</th><th>Author</th><th>Query</th><th>Streams</th><th>App</th></tr></thead>
+        <tbody id="searches-body"></tbody>
+      </table>
+    </div>
+    <div class="sub" style="margin:0 0 10px;text-transform:uppercase;letter-spacing:0.06em">Requests from ignored sources (niet not counted as search)</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Author</th><th>Query</th><th>Streams</th><th>App</th></tr></thead>
+        <tbody id="requests-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-uplinks" class="view">
+    <div class="field">
+      <label for="new-uplink-text">Post a new broadcast</label>
+      <textarea id="new-uplink-text" placeholder="Message shown on every participant's Home screen"></textarea>
+    </div>
+    <div id="uplink-status" class="status-bar"></div>
+    <button class="btn btn-primary" style="max-width:220px" onclick="postUplink()">Broadcast</button>
+
+    <div class="field" style="margin-top:28px">
+      <label>Active &amp; recent broadcasts</label>
+      <div id="uplinks-list"></div>
+    </div>
+  </section>
+  
+<section id="view-undertow" class="view">
+    <p class="sub" style="margin-bottom:16px;line-height:1.5">
+      Drops saved locally by users, whether or not they've been pushed
+      to the Public Lake — including ones later edited or never published.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>IC time</th><th>Author</th><th>Title</th><th>Content</th><th>Streams</th><th>Public?</th><th>Deleted on device</th><th></th></tr></thead>
+        <tbody id="undertow-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-surfaced" class="view">
+    <p class="sub" style="margin-bottom:16px;line-height:1.5">
+      Everyone who has ever opened the app, with when they were last seen.
+      "Online" means a heartbeat came in within the last 5 minutes.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Status</th><th>Author</th><th>Last seen</th></tr></thead>
+        <tbody id="surfaced-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-publiclake" class="view">
+    <div class="filter-row">
+      <div class="field" style="margin-bottom:0">
+        <label for="publiclake-author-filter">Filter by author</label>
+        <input type="text" id="publiclake-author-filter" placeholder="Typ een naam..." oninput="applyPublicLakeFilters()" />
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>Filter by stream</label>
+        <div id="publiclake-stream-chips" class="stream-filter-chips"></div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Posted</th><th>Author</th><th>Title</th><th>Streams</th><th>Content</th></tr></thead>
+        <tbody id="publiclake-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="view-offg" class="view">
+    <div class="tiles" style="margin-bottom:24px">
+      <div class="tile"><div class="num" id="offg-ooc-now" style="font-size:1rem">—</div><div class="label">Offgame date (now)</div></div>
+      <div class="tile"><div class="num" id="offg-ic-now" style="font-size:1rem">—</div><div class="label">In-game date (now)</div></div>
+      <div class="tile"><div class="num" id="offg-ratio-display">—</div><div class="label">IC hours / real hour</div></div>
+    </div>
+
+    <div class="field">
+      <label for="offg-ic-anchor-input">Pin in-game date (as of right now, offgame)</label>
+      <input type="datetime-local" id="offg-ic-anchor-input" />
+    </div>
+    <div id="offg-anchor-status" class="status-bar"></div>
+    <button class="btn btn-primary" style="max-width:260px" onclick="pinIcAnchor()">Pin in-game date now</button>
+
+    <div class="field" style="margin-top:24px">
+      <label for="offg-ratio-input">In-game hours per real hour</label>
+      <input type="text" id="offg-ratio-input" placeholder="e.g. 1, or 24 for a real hour = an in-game day" />
+    </div>
+    <div id="offg-ratio-status" class="status-bar"></div>
+    <button class="btn btn-primary" style="max-width:200px" onclick="updateIcRatio()">Update ratio</button>
+
+    <div class="field" style="margin-top:32px">
+      <label for="offg-sheet-url">Google Sheet link</label>
+      <input type="text" id="offg-sheet-url" placeholder="https://docs.google.com/spreadsheets/d/..." />
+    </div>
+    <div class="field">
+      <label for="offg-drive-url">Google Drive link</label>
+      <input type="text" id="offg-drive-url" placeholder="https://drive.google.com/drive/folders/..." />
+    </div>
+    <div id="offg-links-status" class="status-bar"></div>
+    <button class="btn btn-primary" style="max-width:200px" onclick="saveOffgLinks()">Save links</button>
+
+    <div class="field" style="margin-top:32px">
+      <label>Ignored sources (calls from these sources don't count towards total amount of searches)</label>
+      <div id="offg-ignored-list" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px"></div>
+      <div style="display:flex; gap:8px">
+        <input type="text" id="offg-ignored-add-input" placeholder="bijv. drops-status" style="flex:1" />
+        <button class="btn btn-primary btn-sm" onclick="addIgnoredSource()">Add</button>
+      </div>
+    </div>
+    <div id="offg-ignored-status" class="status-bar"></div>
+
+    <div class="field" style="margin-top:24px">
+      <label>Quick links</label>
+      <div id="offg-links-display" class="sub">No links saved yet.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ================================================================
+   === OPERATOR CONFIGURATION ===
+   ================================================================ */
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwHSRUUmbAeda-qbotz98DiTZkocWsf4mSW1xmsVx_8BsoCBbelFRFxwEBky6d1EpA5/exec'; // Same Apps Script Web App URL as drops.html
+
+let adminKey = '';
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str == null ? '' : String(str);
+  return div.innerHTML;
+}
+function formatTime(iso) {
+  try { return new Date(iso).toLocaleString(); } catch (err) { return iso; }
+}
+
+async function apiGet(action, params) {
+  const url = new URL(APPS_SCRIPT_URL);
+  url.searchParams.set('action', action);
+  Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
+  const res = await fetch(url.toString());
+  return res.json();
+}
+async function apiPost(action, body) {
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, key: adminKey, ...body }),
+  });
+  return res.json();
+}
+
+/* ================================================================
+   LOGIN
+   ================================================================ */
+async function handleAdminLogin() {
+  const key = document.getElementById('admin-key-input').value;
+  if (!key) { showLoginStatus('error', 'Enter the admin password.'); return; }
+  if (!APPS_SCRIPT_URL) { showLoginStatus('error', 'Backend not configured — set APPS_SCRIPT_URL.'); return; }
+
+  showLoginStatus('', '');
+  try {
+    const data = await apiGetAdmin(key);
+    if (data.error) { showLoginStatus('error', 'Wrong password, or backend not reachable.'); return; }
+    adminKey = key;
+    document.getElementById('login-view').style.display = 'none';
+    document.getElementById('app-view').style.display = 'block';
+    applyOverview(data);
+    setView('overview');
+  } catch (err) {
+    showLoginStatus('error', 'Login failed — ' + err.message);
+  }
+}
+
+function apiGetAdmin(key) {
+  const url = new URL(APPS_SCRIPT_URL);
+  url.searchParams.set('action', 'adminOverview');
+  url.searchParams.set('key', key);
+  return fetch(url.toString()).then(r => r.json());
+}
+
+function showLoginStatus(kind, msg) {
+  const el = document.getElementById('login-status');
+  el.className = 'status-bar' + (kind ? ' ' + kind : '');
+  el.textContent = msg;
+}
+
+/* ================================================================
+   VIEW SWITCHING
+   ================================================================ */
+function setView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  if (name === 'uplinks') renderUplinksList();
+  if (name === 'offg') renderOffg();
+  if (name === 'undertow') renderUndertow();
+  if (name === 'surfaced') renderSurfaced();
+  if (name === 'publiclake') renderPublicLake();
+}
+
+/* ================================================================
+   OVERVIEW / PUSHES / SEARCHES
+   ================================================================ */
+async function refreshAll() {
+  const btn = event ? event.target : null;
+  if (btn) { btn.disabled = true; btn.textContent = 'Refreshing...'; }
+
+  try {
+    const url = new URL(APPS_SCRIPT_URL);
+    url.searchParams.set('action', 'adminOverview');
+    url.searchParams.set('key', adminKey);
+    const data = await fetch(url.toString()).then(r => r.json());
+    if (data.error) throw new Error(data.error);
+    applyOverview(data);
+
+    // Also refresh whichever tab is currently open — applyOverview() only
+    // touches the Overview/Pushes/Searches tables, not Uplinks or OffG.
+    const activeTab = document.querySelector('.tab-btn.active');
+    const activeView = activeTab ? activeTab.dataset.view : 'overview';
+    if (activeView === 'uplinks') await renderUplinksList();
+    if (activeView === 'offg') await renderOffg();
+  } catch (err) {
+    alert('Refresh failed: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Refresh'; }
+  }
+}
+
+function applyOverview(data) {
+document.getElementById('overview-sub').textContent =
+    `${data.totalDrops} total drops · ${data.pushes.length} pushes logged · ${data.searches.length} searches logged · ${(data.requests||[]).length} requests ignored`;
+
+  document.getElementById('overview-tiles').innerHTML = `
+    <div class="tile"><div class="num">${data.totalDrops}</div><div class="label">Total drops</div></div>
+    <div class="tile"><div class="num">${data.pushes.length}</div><div class="label">Pushes logged</div></div>
+    <div class="tile"><div class="num">${data.searches.length}</div><div class="label">Searches logged</div></div>
+    <div class="tile"><div class="num">${(data.requests||[]).length}</div><div class="label">Requests (ignored)</div></div>
+  `;
+
+  const streamRows = Object.entries(data.streamCounts || {}).sort((a, b) => b[1] - a[1]);
+  document.getElementById('stream-counts-body').innerHTML = streamRows.length
+    ? streamRows.map(([s, c]) => `<tr><td>${escapeHtml(s)}</td><td>${c}</td></tr>`).join('')
+    : '<tr><td colspan="2">No streams yet.</td></tr>';
+
+  const appRows = Object.entries(data.appCounts || {}).sort((a, b) => b[1] - a[1]);
+  document.getElementById('app-counts-body').innerHTML = appRows.length
+    ? appRows.map(([s, c]) => `<tr><td>${escapeHtml(s)}</td><td>${c}</td></tr>`).join('')
+    : '<tr><td colspan="2">No drops yet.</td></tr>';
+
+  document.getElementById('pushes-body').innerHTML = data.pushes.length
+    ? data.pushes.map(p => `<tr><td>${escapeHtml(formatTime(p.timestamp))}</td><td>${escapeHtml(p.author)}</td><td>${escapeHtml(p.dropId)}</td><td>${escapeHtml(p.source || '—')}</td></tr>`).join('')
+    : '<tr><td colspan="4">No pushes logged yet.</td></tr>';
+
+document.getElementById('searches-body').innerHTML = data.searches.length
+    ? data.searches.map(s => `<tr><td>${escapeHtml(formatTime(s.timestamp))}</td><td>${escapeHtml(s.author)}</td><td>${escapeHtml(s.query)}</td><td>${escapeHtml(s.streams)}</td><td>${escapeHtml(s.source || '—')}</td></tr>`).join('')
+    : '<tr><td colspan="5">No searches logged yet.</td></tr>';
+
+  const requests = data.requests || [];
+  document.getElementById('requests-body').innerHTML = requests.length
+    ? requests.map(s => `<tr><td>${escapeHtml(formatTime(s.timestamp))}</td><td>${escapeHtml(s.author)}</td><td>${escapeHtml(s.query)}</td><td>${escapeHtml(s.streams)}</td><td>${escapeHtml(s.source || '—')}</td></tr>`).join('')
+    : '<tr><td colspan="5">No ignored requests yet.</td></tr>';
+}
+
+/* ================================================================
+   UPLINKS
+   ================================================================ */
+async function postUplink() {
+  const text = document.getElementById('new-uplink-text').value.trim();
+  const statusEl = document.getElementById('uplink-status');
+  if (!text) { statusEl.className = 'status-bar error'; statusEl.textContent = 'Write a message first.'; return; }
+
+  try {
+    const data = await apiPost('postUplink', { message: text });
+    if (data.error) throw new Error(data.error);
+    statusEl.className = 'status-bar success';
+    statusEl.textContent = 'Broadcast posted.';
+    document.getElementById('new-uplink-text').value = '';
+    renderUplinksList();
+  } catch (err) {
+    statusEl.className = 'status-bar error';
+    statusEl.textContent = 'Failed — ' + err.message;
+  }
+}
+
+async function renderUplinksList() {
+  const container = document.getElementById('uplinks-list');
+  container.innerHTML = 'Loading...';
+  try {
+    const data = await apiGet('uplinks', {});
+    const items = data.results || [];
+    if (!items.length) { container.innerHTML = '<div class="sub">No active broadcasts.</div>'; return; }
+    container.innerHTML = items.map(u => `
+      <div class="uplink-row">
+        <div>
+          <div>${escapeHtml(u.message)}</div>
+          <div class="sub" style="margin:2px 0 0">${escapeHtml(formatTime(u.timestamp))}</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="deactivateUplink('${u.id}')">Retract</button>
+      </div>
+    `).join('');
+  } catch (err) {
+    container.innerHTML = '<div class="sub">Failed to load broadcasts.</div>';
+  }
+}
+
+async function deactivateUplink(id) {
+  await apiPost('setUplinkActive', { id, active: false });
+  renderUplinksList();
+}
+
+/* ================================================================
+   OFFG — IC/OOC date mapping + Sheet/Drive links
+   ================================================================ */
+let latestOffg = null;
+
+function formatIcDate(iso) {
+  try { return new Date(iso).toLocaleString(); } catch (err) { return iso; }
+}
+
+/** Converts a Date to the value expected by a <input type="datetime-local">. */
+function toDatetimeLocalValue(date) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+async function renderOffg() {
+  // Re-fetch fresh data (adminOverview also carries offg) rather than trusting a stale cache.
+  const url = new URL(APPS_SCRIPT_URL);
+  url.searchParams.set('action', 'adminOverview');
+  url.searchParams.set('key', adminKey);
+  const data = await fetch(url.toString()).then(r => r.json());
+  if (data.error) return;
+  latestOffg = data.offg;
+
+  document.getElementById('offg-ooc-now').textContent = formatIcDate(latestOffg.oocNow);
+  document.getElementById('offg-ic-now').textContent = formatIcDate(latestOffg.icNow);
+  document.getElementById('offg-ratio-display').textContent = latestOffg.icRatio;
+  document.getElementById('offg-ratio-input').value = latestOffg.icRatio;
+  document.getElementById('offg-ic-anchor-input').value = toDatetimeLocalValue(new Date(latestOffg.icNow));
+
+document.getElementById('offg-sheet-url').value = latestOffg.sheetUrl || '';
+  document.getElementById('offg-drive-url').value = latestOffg.driveUrl || '';
+  ignoredSourcesList = data.ignoredSources || [];
+  renderIgnoredList();
+  renderOffgLinksDisplay(latestOffg);
+}
+
+async function renderUndertow() {
+  const body = document.getElementById('undertow-body');
+  body.innerHTML = '<tr><td colspan="7">Loading...</td></tr>';
+
+  const url = new URL(APPS_SCRIPT_URL);
+  url.searchParams.set('action', 'privateMirror');
+  url.searchParams.set('key', adminKey);
+  const data = await fetch(url.toString()).then(r => r.json());
+
+  if (data.error) { body.innerHTML = '<tr><td colspan="7">' + escapeHtml(data.error) + '</td></tr>'; return; }
+
+  
+  const rows = data.results || [];
+  body.innerHTML = rows.length
+    ? rows.map(r => `<tr>
+        <td>${escapeHtml(formatTime(r.icdatetime))}</td>
+        <td>${escapeHtml(r.author)}</td>
+        <td>${escapeHtml(r.title)}</td>
+        <td style="max-width:260px">${escapeHtml(r.content)}</td>
+        <td>${escapeHtml(r.streams)}</td>
+        <td>${String(r.pushed).toLowerCase() === 'yes' ? 'Yes' : 'No'}</td>
+        <td>${r.deletedAt ? escapeHtml(formatTime(r.deletedAt)) : '—'}</td>
+        <td>${String(r.pushed).toLowerCase() === 'yes' ? `<button class="btn-modal" style="padding:4px 10px;min-height:28px" onclick="dismissUndertowEntry('${escapeHtml(r.id).replace(/'/g, "\\'")}')" aria-label="Remove from list">✕</button>` : ''}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="8">No mirrored drops yet.</td></tr>';
+}
+
+async function renderSurfaced() {
+  const body = document.getElementById('surfaced-body');
+  body.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
+
+  const url = new URL(APPS_SCRIPT_URL);
+  url.searchParams.set('action', 'onlineUsers');
+  url.searchParams.set('key', adminKey);
+  const data = await fetch(url.toString()).then(r => r.json());
+
+  if (data.error) { body.innerHTML = '<tr><td colspan="3">' + escapeHtml(data.error) + '</td></tr>'; return; }
+
+  const rows = data.results || [];
+  body.innerHTML = rows.length
+    ? rows.map(r => `<tr>
+        <td>${r.isOnline
+          ? '<span style="color:var(--success)">●</span> Online'
+          : '<span style="color:var(--text-muted)">●</span> Away'}</td>
+        <td>${escapeHtml(r.author)}</td>
+        <td>${escapeHtml(formatTime(r.lastSeen))}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="3">No one has surfaced yet.</td></tr>';
+}
+
+/* ================================================================
+   PUBLIC LAKE — every public drop, with author/stream filters
+   ================================================================ */
+let publicLakeData = [];
+let publicLakeSelectedStreams = new Set();
+
+function formatRelativeTime(iso) {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return minutes + ' mins ago';
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return hours + ' hours ago';
+  const days = Math.floor(hours / 24);
+  return days + ' day' + (days === 1 ? '' : 's') + ' ago';
+}
+
+async function renderPublicLake() {
+  const body = document.getElementById('publiclake-body');
+  body.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+
+  try {
+    const [diveData, streamsData] = await Promise.all([
+      apiGet('dive', { q: '', streams: '', source: 'drops-admin' }),
+      apiGet('allStreams', {}),
+    ]);
+    publicLakeData = diveData.results || [];
+    renderPublicLakeChips(streamsData.streams || []);
+    applyPublicLakeFilters();
+  } catch (err) {
+    body.innerHTML = '<tr><td colspan="5">Failed to load — ' + escapeHtml(err.message) + '</td></tr>';
+  }
+}
+
+function renderPublicLakeChips(allStreams) {
+  const container = document.getElementById('publiclake-stream-chips');
+  if (!allStreams.length) { container.innerHTML = '<span class="sub">No streams yet.</span>'; return; }
+  container.innerHTML = allStreams.map(s => `
+    <span class="stream-filter-chip ${publicLakeSelectedStreams.has(s) ? 'selected' : ''}" onclick="togglePublicLakeStream(this, '${escapeHtml(s).replace(/'/g, "\\'")}')">${escapeHtml(s)}</span>
+  `).join('');
+}
+
+function togglePublicLakeStream(el, stream) {
+  if (publicLakeSelectedStreams.has(stream)) publicLakeSelectedStreams.delete(stream);
+  else publicLakeSelectedStreams.add(stream);
+  el.classList.toggle('selected');
+  applyPublicLakeFilters();
+}
+
+function applyPublicLakeFilters() {
+  const authorQuery = document.getElementById('publiclake-author-filter').value.trim().toLowerCase();
+
+  const filtered = publicLakeData.filter(r => {
+    const authorMatch = !authorQuery || String(r.author).toLowerCase().includes(authorQuery);
+    if (!authorMatch) return false;
+    if (!publicLakeSelectedStreams.size) return true;
+    const rowStreams = String(r.streams).split(',').map(s => s.trim());
+    return [...publicLakeSelectedStreams].some(s => rowStreams.includes(s));
+  });
+
+  renderPublicLakeTable(filtered);
+}
+
+function renderPublicLakeTable(rows) {
+  const body = document.getElementById('publiclake-body');
+  body.innerHTML = rows.length
+    ? rows.map(r => `<tr>
+        <td>${escapeHtml(formatRelativeTime(r.datetime))}</td>
+        <td>${escapeHtml(r.author)}</td>
+        <td>${escapeHtml(r.title)}</td>
+        <td>${escapeHtml(r.streams)}</td>
+        <td style="max-width:320px">${escapeHtml(r.content)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="5">No drops found.</td></tr>';
+}
+
+async function dismissUndertowEntry(id) {
+  try {
+    const data = await apiPost('dismissMirrorEntry', { id });
+    if (data.error) throw new Error(data.error);
+    renderUndertow();
+  } catch (err) {
+    alert('Failed to remove: ' + err.message);
+  }
+}
+
+function renderOffgLinksDisplay(offg) {
+  const container = document.getElementById('offg-links-display');
+  const links = [];
+  if (offg.sheetUrl) links.push(`<div><a href="${escapeHtml(offg.sheetUrl)}" target="_blank" rel="noopener" style="color:var(--accent)">Open Google Sheet →</a></div>`);
+  if (offg.driveUrl) links.push(`<div style="margin-top:4px"><a href="${escapeHtml(offg.driveUrl)}" target="_blank" rel="noopener" style="color:var(--accent)">Open Google Drive →</a></div>`);
+  container.innerHTML = links.length ? links.join('') : 'No links saved yet.';
+}
+
+async function pinIcAnchor() {
+  const statusEl = document.getElementById('offg-anchor-status');
+  const value = document.getElementById('offg-ic-anchor-input').value;
+  if (!value) { statusEl.className = 'status-bar error'; statusEl.textContent = 'Pick a date and time first.'; return; }
+
+  try {
+    const data = await apiPost('setIcAnchor', { icDatetime: new Date(value).toISOString() });
+    if (data.error) throw new Error(data.error);
+    statusEl.className = 'status-bar success';
+    statusEl.textContent = 'In-game date pinned.';
+    renderOffg();
+  } catch (err) {
+    statusEl.className = 'status-bar error';
+    statusEl.textContent = 'Failed — ' + err.message;
+  }
+}
+
+async function updateIcRatio() {
+  const statusEl = document.getElementById('offg-ratio-status');
+  const value = document.getElementById('offg-ratio-input').value;
+  if (value === '' || isNaN(Number(value))) { statusEl.className = 'status-bar error'; statusEl.textContent = 'Enter a number.'; return; }
+
+  try {
+    const data = await apiPost('setIcRatio', { ratio: Number(value) });
+    if (data.error) throw new Error(data.error);
+    statusEl.className = 'status-bar success';
+    statusEl.textContent = 'Ratio updated. Existing drops are unaffected — the anchor was re-pinned to keep the timeline continuous.';
+    renderOffg();
+  } catch (err) {
+    statusEl.className = 'status-bar error';
+    statusEl.textContent = 'Failed — ' + err.message;
+  }
+}
+
+async function saveOffgLinks() {
+  const statusEl = document.getElementById('offg-links-status');
+  const sheetUrl = document.getElementById('offg-sheet-url').value.trim();
+  const driveUrl = document.getElementById('offg-drive-url').value.trim();
+
+  try {
+    const data = await apiPost('setOffgLinks', { sheetUrl, driveUrl });
+    if (data.error) throw new Error(data.error);
+    statusEl.className = 'status-bar success';
+    statusEl.textContent = 'Links saved.';
+    renderOffgLinksDisplay({ sheetUrl, driveUrl });
+  } catch (err) {
+    statusEl.className = 'status-bar error';
+    statusEl.textContent = 'Failed — ' + err.message;
+  }
+}
+
+let ignoredSourcesList = [];
+
+function renderIgnoredList() {
+  const container = document.getElementById('offg-ignored-list');
+  if (!ignoredSourcesList.length) { container.innerHTML = '<span class="sub">No ignored sources yet.</span>'; return; }
+  container.innerHTML = ignoredSourcesList.map(s => `
+    <span class="ignore-chip">${escapeHtml(s)} <button onclick="removeIgnoredSource('${escapeHtml(s).replace(/'/g, "\\'")}')" aria-label="Unignore ${escapeHtml(s)}">✕</button></span>
+  `).join('');
+}
+
+async function persistIgnoredSources() {
+  const statusEl = document.getElementById('offg-ignored-status');
+  try {
+    const data = await apiPost('setIgnoredSources', { sources: ignoredSourcesList.join(', ') });
+    if (data.error) throw new Error(data.error);
+    ignoredSourcesList = data.ignoredSources || ignoredSourcesList;
+    renderIgnoredList();
+    statusEl.className = 'status-bar success';
+    statusEl.textContent = 'Opgeslagen.';
+  } catch (err) {
+    statusEl.className = 'status-bar error';
+    statusEl.textContent = 'Failed — ' + err.message;
+  }
+}
+
+function addIgnoredSource() {
+  const input = document.getElementById('offg-ignored-add-input');
+  const value = input.value.trim();
+  if (!value) return;
+  if (!ignoredSourcesList.some(s => s.toLowerCase() === value.toLowerCase())) {
+    ignoredSourcesList.push(value);
+  }
+  input.value = '';
+  renderIgnoredList();
+  persistIgnoredSources();
+}
+
+function removeIgnoredSource(source) {
+  ignoredSourcesList = ignoredSourcesList.filter(s => s !== source);
+  renderIgnoredList();
+  persistIgnoredSources();
+}
+
+
+</script>
+</body>
+</html>

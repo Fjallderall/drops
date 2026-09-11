@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<!--
+  ================================================================
+  DROPS — field participant app
+  ================================================================
+  A mobile-first, single-file note-taking app for field participants.
+  Runs entirely in the browser — no build step, no server. Notes
+  ("drops") are stored locally and can be released (pushed) to a
+  shared Google Sheet ("the datalake") via a small Apps Script API.
+
+  This is a rename + reskin + feature expansion of an earlier app
+  called FieldNotes. New in this version: searching the datalake
+  ("diving"), a live activity feed ("ripple feed"), admin broadcast
+  messages ("uplinks"), and a hidden offgame help screen.
+
+  Vibecoded by Roos with Claude (Anthropic, model: Claude Sonnet 5)
+  and Gemini, for Frontier LARP.
+
+  This project is open source. Use it, fork it, break it, remix it
+  for your own event — genuinely, take it. See the "Offgame /
+  Devnotes" screen (tap the small ⌁ mark on the login screen 5
+  times) for setup instructions and an honor-code note to players.
+
+  DEVELOPER QUICK-START
+  ─────────────────────
+  1. Search for "=== OPERATOR CONFIGURATION ===" below and fill in
+     your values (APPS_SCRIPT_URL, shared password, event name).
+  2. Deploy the accompanying Code.gs as a Google Apps Script Web
+     App (see Code.gs header comment for full steps).
+  3. Distribute this single .html file to your participants.
+  ================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#0a1416" />
+<title>Drops</title>
+<style>
+  /* ================================================================
+     CSS CUSTOM PROPERTIES
+     Everything themeable lives here. Swap :root / [data-theme=light]
+     to reskin later without touching markup or JS.
+     ================================================================ */
+  :root {
+    /* Dark mode (default) — TAC-MED terminal look, blue accent */
+    --bg:           #0a1416;
+    --surface:      #0f1b1e;
+    --surface-2:    #13282c;
+    --border:       #1f3a3f;
+    --accent:       #3aa0ff;      /* blue, not cyan, per design brief */
+    --accent-dim:   #1a3a52;
+    --accent-muted: #0f2a3d;
+    --text:         #d7f0f2;
+    --text-muted:   #5f8890;
+    --danger:       #ff6b6b;
+    --success:      #4ce0a0;
+    --warning:      #ffb454;
+
+    --radius:       2px;          /* square-ish, tactical */
+    --gap:          16px;
+    --nav-height:   58px;
+    --topbar-height: 52px;
+
+    --font-mono: 'Courier New', Courier, monospace;
+    --font-ui:   'Courier New', Courier, monospace; /* whole app reads as a terminal */
+  }
+
+  [data-theme="light"] {
+    --bg:           #eef4f5;
+    --surface:      #ffffff;
+    --surface-2:    #e3edee;
+    --border:       #b9d2d6;
+    --accent:       #1560c4;
+    --accent-dim:   #cfe3f7;
+    --accent-muted: #dbeaf9;
+    --text:         #0d2326;
+    --text-muted:   #547077;
+    --danger:       #c0392b;
+    --success:      #1f8a5f;
+    --warning:      #b8791f;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    font-family: var(--font-ui);
+    font-size: 16px;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    touch-action: manipulation; /* removes double-tap-to-zoom delay, keeps pinch */
+  }
+
+  /* Subtle ripple/concentric-circle background texture — sets the mood
+     without competing with content. Fixed so it doesn't scroll oddly. */
+  #ripple-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  /* ── Top bar ── */
+  #topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--gap);
+    height: var(--topbar-height);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+
+  #topbar-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  #topbar-right { display: flex; align-items: center; gap: 14px; }
+
+  #topbar-user { font-size: 0.78rem; color: var(--text-muted); }
+
+  .theme-switch { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px; }
+  .theme-switch input { display: none; }
+  .theme-switch-track {
+    width: 40px; height: 22px; background: var(--border); border-radius: 11px;
+    position: relative; transition: background 0.2s;
+  }
+  .theme-switch-track::after {
+    content: ''; width: 16px; height: 16px; background: var(--text-muted);
+    border-radius: 50%; position: absolute; top: 3px; left: 3px; transition: left 0.2s, background 0.2s;
+  }
+  .theme-switch input:checked + .theme-switch-track { background: var(--accent-muted); }
+  .theme-switch input:checked + .theme-switch-track::after { left: 21px; background: var(--accent); }
+  .theme-switch-label { font-size: 0.72rem; color: var(--text-muted); user-select: none; }
+
+  /* ── Screens ── */
+  #screen-container { flex: 1; overflow: hidden; position: relative; }
+
+  .screen {
+    position: absolute; inset: 0; overflow-y: auto;
+    padding: var(--gap); padding-bottom: calc(var(--gap) + var(--nav-height));
+    display: none; -webkit-overflow-scrolling: touch;
+  }
+  .screen.active { display: block; }
+
+  #screen-login.active {
+    display: flex; flex-direction: column; justify-content: center; padding-bottom: var(--gap);
+  }
+
+  /* ── Bottom nav ── */
+  #bottom-nav {
+    height: var(--nav-height); background: var(--surface); border-top: 1px solid var(--border);
+    display: flex; flex-shrink: 0;
+  }
+  .nav-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; background: none; border: none; color: var(--text-muted);
+    font-size: 0.65rem; font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 0.04em;
+    cursor: pointer; padding: 8px 0; transition: color 0.15s; min-height: 44px;
+  }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .nav-icon { font-size: 1.25rem; line-height: 1; }
+
+  /* ── Forms ── */
+  .field { margin-bottom: var(--gap); }
+  label {
+    display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;
+  }
+  input[type="text"], input[type="password"], input[type="datetime-local"], textarea, select {
+    width: 100%; padding: 13px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-family: var(--font-ui); font-size: 1rem;
+    appearance: none; -webkit-appearance: none; outline: none; min-height: 44px;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 120px; line-height: 1.5; }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 13px 20px; border: 1px solid transparent; border-radius: var(--radius);
+    font-family: var(--font-ui); font-size: 0.9rem; font-weight: 700; letter-spacing: 0.05em;
+    text-transform: uppercase; cursor: pointer; transition: opacity 0.15s; min-height: 46px;
+  }
+  .btn:active { opacity: 0.7; }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn-primary   { background: var(--accent); color: #04141c; width: 100%; }
+  .btn-secondary { background: var(--surface); color: var(--accent); border-color: var(--border); width: 100%; }
+  .btn-danger    { background: var(--danger); color: #200; width: 100%; }
+  .btn-ghost     { background: none; color: var(--accent); padding: 8px 12px; text-transform: none; letter-spacing: 0; }
+  .btn-sm        { padding: 10px 14px; font-size: 0.78rem; min-height: 40px; width: auto; }
+
+  /* ── Login ── */
+  .login-mark {
+    text-align: center; font-size: 2.2rem; letter-spacing: 0.3em; color: var(--border);
+    margin-bottom: 20px; user-select: none; cursor: default;
+  }
+  .login-title {
+    text-align: center; font-size: 1.7rem; font-weight: 700; letter-spacing: 0.18em;
+    text-transform: uppercase; margin-bottom: 4px; color: var(--accent);
+  }
+  .login-sub { text-align: center; font-size: 0.82rem; color: var(--text-muted); margin-bottom: 32px; }
+
+  /* ── Bracket panel (the [ LABEL ] look from the reference design) ── */
+  .bracket-label {
+    font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .bracket-label .b { color: var(--accent); }
+
+  /* ── Segmented tab control (ACTIVE / ARCHIVE style) ── */
+  .seg-tabs { display: flex; gap: 8px; margin-bottom: var(--gap); }
+  .seg-tab {
+    flex: 1; text-align: center; padding: 11px 8px; border: 1px solid var(--border);
+    border-radius: var(--radius); background: var(--surface); color: var(--text-muted);
+    font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; min-height: 44px;
+  }
+  .seg-tab.active { border-color: var(--accent); color: var(--accent); background: var(--accent-muted); }
+
+  /* ── In-game date banner ── */
+  .ic-date-banner {
+    font-size: 0.72rem; color: var(--accent); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 8px 12px; margin-bottom: var(--gap); letter-spacing: 0.04em; background: var(--surface);
+  }
+
+  /* ── Uplink banner (admin broadcast on Home) ── */
+  .uplink-box {
+    border: 1px solid var(--warning); background: rgba(255,180,84,0.08);
+    border-radius: var(--radius); padding: 12px 14px; margin-bottom: var(--gap);
+  }
+  .uplink-box .uplink-label { color: var(--warning); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; margin-bottom: 6px; }
+  .uplink-box .uplink-msg { font-size: 0.88rem; line-height: 1.5; }
+  .uplink-box .uplink-time { font-size: 0.68rem; color: var(--text-muted); margin-top: 6px; }
+
+  /* ── Ripple feed (recent activity) ── */
+  .ripple-item {
+    display: flex; flex-direction: column; gap: 3px; padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ripple-item:last-child { border-bottom: none; }
+  .ripple-top { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); }
+  .ripple-streams { color: var(--accent); }
+  .ripple-snippet { font-size: 0.85rem; color: var(--text); }
+
+  /* ── Drop cards ── */
+  .list-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--gap); gap: 8px; }
+  .list-title { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+
+  .sub { font-size: 0.78rem; color: var(--text-muted); }
+
+  .drop-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; margin-bottom: 10px; cursor: pointer; transition: border-color 0.15s;
+    min-height: 44px;
+  }
+  .drop-card:active, .drop-card:focus-visible { border-color: var(--accent); outline: none; }
+  .drop-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .drop-card-title { font-weight: 700; font-size: 0.92rem; flex: 1; }
+  .drop-pushed-badge {
+    font-size: 0.62rem; background: var(--accent-muted); color: var(--accent); border: 1px solid var(--accent);
+    border-radius: var(--radius); padding: 2px 6px; white-space: nowrap; flex-shrink: 0; letter-spacing: 0.05em;
+  }
+  .drop-card-meta { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 6px; }
+  .drop-card-preview { font-size: 0.84rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .streams-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .stream-chip {
+    font-size: 0.68rem; background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 3px 7px; color: var(--accent); min-height: unset;
+  }
+  .stream-chip.selectable { cursor: pointer; user-select: none; }
+  .stream-chip.selected { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
+
+/*--Pick existing tags--*/
+.modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 95;
+    align-items: center; justify-content: center; padding: var(--gap);
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; max-width: 420px; width: 100%; max-height: 75vh; display: flex; flex-direction: column;
+  }
+  .modal-scroll { overflow-y: auto; flex: 1; margin: 12px 0; }
+  .picker-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--border); font-size: 0.88rem;
+  }
+  .picker-row:last-child { border-bottom: none; }
+  .picker-row input { width: 20px; height: 20px; flex-shrink: 0; }
+  .field-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .field-label-row label { margin-bottom: 0; }
+
+  /* ── Photo attachment ── */
+  .photo-area { border: 1px dashed var(--border); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+  .photo-frame {
+    position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius);
+    overflow: hidden; border: 1px solid var(--border); background: var(--bg);
+    display: none;
+  }
+  .photo-frame.visible { display: block; }
+  .photo-preview {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    animation: photo-fade-in 0.2s ease;
+  }
+  @keyframes photo-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  .photo-remove-btn {
+    position: absolute; top: 8px; right: 8px; width: 30px; height: 30px;
+    border-radius: 50%; border: 1px solid var(--border); background: rgba(10,20,22,0.75);
+    color: var(--text); font-size: 1rem; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  [data-theme="light"] .photo-remove-btn { background: rgba(255,255,255,0.8); }
+
+  .photo-btn-row { display: flex; gap: 8px; }
+  .photo-btn-row .btn { flex: 1; }
+  .drop-card-photo { width: 46px; height: 46px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); flex-shrink: 0; }
+
+  .empty-state { text-align: center; color: var(--text-muted); font-size: 0.88rem; padding: 48px 0; }
+  .empty-state-mark { font-size: 2.4rem; margin-bottom: 12px; opacity: 0.35; letter-spacing: 0.2em; }
+
+  /* ── Template picker ── */
+  .template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: var(--gap); }
+  .template-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px; cursor: pointer; text-align: center; transition: border-color 0.15s; min-height: 60px;
+  }
+  .template-card.selected { border-color: var(--accent); background: var(--accent-muted); }
+  .template-name { font-weight: 700; font-size: 0.82rem; margin-bottom: 4px; }
+  .template-desc { font-size: 0.7rem; color: var(--text-muted); line-height: 1.3; }
+
+  .section-heading {
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--text-muted); margin-bottom: 12px; margin-top: 22px;
+  }
+  .section-heading:first-child { margin-top: 0; }
+
+  /* ── Status bar ── */
+  .status-bar { padding: 11px 14px; border-radius: var(--radius); font-size: 0.84rem; margin-bottom: var(--gap); display: none; }
+  .status-bar.error   { background: rgba(255,107,107,0.12); border: 1px solid var(--danger); color: var(--danger); display: block; }
+  .status-bar.success { background: rgba(76,224,160,0.12); border: 1px solid var(--success); color: var(--success); display: block; }
+  .status-bar.warning { background: rgba(255,180,84,0.12); border: 1px solid var(--warning); color: var(--warning); display: block; }
+
+  .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
+  .action-row .btn-primary { grid-column: 1 / -1; }
+
+  /* ── Devnotes / offgame screen ── */
+  .help-section { margin-bottom: 24px; }
+  .help-section h2 { font-size: 0.95rem; font-weight: 700; margin-bottom: 8px; color: var(--accent); letter-spacing: 0.04em; }
+  .help-section p { font-size: 0.88rem; line-height: 1.6; color: var(--text); margin-bottom: 8px; }
+  .help-section code {
+    font-family: var(--font-mono); font-size: 0.8rem; background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1px 5px; color: var(--accent);
+  }
+  .help-section pre {
+    font-family: var(--font-mono); font-size: 0.75rem; background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px; overflow-x: auto; margin-top: 8px; color: var(--text-muted); line-height: 1.5;
+  }
+  .help-divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .honor-code-box {
+    border: 1px solid var(--accent); background: var(--accent-muted); border-radius: var(--radius);
+    padding: 14px; font-size: 0.85rem; line-height: 1.6; margin-bottom: 20px;
+  }
+
+  .logout-area { padding-top: 24px; border-top: 1px solid var(--border); margin-top: 24px; }
+  .makers-mark { text-align: center; font-size: 0.75rem; color: var(--border); padding: 16px 0 4px; user-select: none; letter-spacing: 0.06em; }
+
+/* ── Toast ── */
+  #toast {
+    position: fixed; left: var(--gap); right: var(--gap);
+    bottom: calc(var(--nav-height) + 14px); z-index: 90;
+    background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius);
+    padding: 14px 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+    transform: translateY(16px); opacity: 0; pointer-events: none;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  #toast .toast-message { font-size: 0.85rem; line-height: 1.4; margin-bottom: 10px; }
+  #toast .toast-actions { display: flex; align-items: center; gap: 16px; }
+  #toast .toast-link {
+    background: none; border: none; padding: 0; color: var(--accent); font-family: var(--font-ui);
+    font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer;
+  }
+  #toast .toast-close {
+    margin-left: auto; background: none; border: none; color: var(--text-muted);
+    font-size: 1rem; cursor: pointer; padding: 4px; line-height: 1;
+  }
+
+  /* ── Confirm dialog ── */
+  #confirm-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 100; align-items: center; justify-content: center; padding: var(--gap); }
+  #confirm-overlay.open { display: flex; }
+  #confirm-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; max-width: 320px; width: 100%; }
+  #confirm-box p { font-size: 0.92rem; line-height: 1.5; margin-bottom: 20px; }
+  #confirm-box .action-row { margin-top: 0; }
+
+  .spinner {
+    width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.25); border-top-color: currentColor;
+    border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (min-width: 480px) {
+    #screen-login { max-width: 400px; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Subtle ripple/concentric-circle ambience, sits behind everything -->
+<svg id="ripple-bg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <radialGradient id="rg" cx="50%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="800" fill="url(#rg)"/>
+  <g fill="none" stroke="var(--accent)" stroke-opacity="0.06">
+    <circle cx="200" cy="220" r="60"/>
+    <circle cx="200" cy="220" r="120"/>
+    <circle cx="200" cy="220" r="190"/>
+    <circle cx="80" cy="600" r="40"/>
+    <circle cx="80" cy="600" r="90"/>
+  </g>
+</svg>
+
+<div id="app">
+
+  <header id="topbar" style="display:none" aria-label="App header">
+    <div id="topbar-title">Drops</div>
+    <div id="topbar-right">
+      <span id="topbar-user"></span>
+      <button class="btn btn-secondary btn-sm" id="refresh-btn" onclick="refreshCurrentScreen()" aria-label="Refresh">⟳ Refresh</button>
+      <label class="theme-switch" aria-label="Toggle light mode">
+        <input type="checkbox" id="theme-toggle" aria-label="Light mode" />
+        <span class="theme-switch-track"></span>
+        <span class="theme-switch-label" id="theme-label">Light</span>
+      </label>
+    </div>
+  </header>
+
+  <main id="screen-container">
+
+    <!-- ══════════════════════════ SCREEN: LOGIN (Surface) ══════════════════════════ -->
+    <section id="screen-login" class="screen active" aria-labelledby="login-heading">
+      <!-- Tap this 5 times fast to reach the hidden offgame Devnotes screen -->
+      <div class="login-mark" id="hidden-devnotes-trigger" aria-hidden="true">[ ⌁ ]</div>
+
+      <h1 class="login-title" id="login-heading">Drops</h1>
+      <p class="login-sub">Field intel &amp; datalake access</p>
+
+      <div class="field">
+        <label for="login-username">Callsign</label>
+        <input type="text" id="login-username" placeholder="Your name or handle" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="login-password">Access code</label>
+        <input type="password" id="login-password" placeholder="Shared event password" autocomplete="off" />
+      </div>
+
+      <div id="login-status" class="status-bar"></div>
+
+      <button class="btn btn-primary" onclick="handleLogin()">Surface</button>
+    </section>
+
+    <!-- ══════════════════════════ SCREEN: HOME ══════════════════════════ -->
+    <section id="screen-home" class="screen" aria-labelledby="home-heading">
+      <div id="ic-date-banner" class="ic-date-banner">Date: —</div>
+
+      <div class="bracket-label"><span class="b">[</span> UPLINK <span class="b">]</span></div>
+      <div id="uplink-container"><!-- populated by renderUplinks() --></div>
+
+      <div class="bracket-label" style="margin-top:20px"><span class="b">[</span> RIPPLE FEED — LAST HOUR <span class="b">]</span></div>
+      <div id="ripple-container"><!-- populated by renderRippleFeed() --></div>
+    </section>
+
+    <!-- ══════════════════════════ SCREEN: NEW DROP ══════════════════════════ -->
+    <section id="screen-new" class="screen" aria-labelledby="new-heading">
+      <div class="bracket-label"><span class="b">[</span> NEW DROP <span class="b">]</span></div>
+      <div id="ic-date-banner-new" class="ic-date-banner">Date: —</div>
+
+      <div class="section-heading">Template (optional)</div>
+      <div class="template-grid" id="template-grid"></div>
+
+      <div class="field">
+        <label for="field-title">Title</label>
+        <input type="text" id="field-title" placeholder="Short title" />
+      </div>
+      <div class="field">
+        <label for="field-content">Content</label>
+        <textarea id="field-content" placeholder="What did you find?"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label-row">
+          <label for="field-streams">Streams (comma-separated tags)</label>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="openStreamTagPicker('field-streams')">Choose existing</button>
+        </div>
+        <input type="text" id="field-streams" placeholder="e.g. corruption, docks, night-shift" />
+      </div>
+
+      <div class="field">
+        <label>Photo (optional)</label>
+        <div class="photo-area">
+          <div id="photo-frame" class="photo-frame">
+            <img id="photo-preview" class="photo-preview" alt="Attached photo preview" />
+            <button class="photo-remove-btn" id="photo-clear-btn" onclick="clearPhoto()" aria-label="Remove photo">✕</button>
+          </div>
+          <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none" />
+          <div class="photo-btn-row">
+            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()">Attach photo</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="new-status" class="status-bar"></div>
+
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="saveDrop()">Save drop</button>
+        <button class="btn btn-secondary" onclick="clearNewDropForm()">Clear form</button>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════ SCREEN: DIVE (search) ══════════════════════════ -->
+    <section id="screen-dive" class="screen" aria-labelledby="dive-heading">
+      <div class="bracket-label"><span class="b">[</span> DIVE — SEARCH THE DATALAKE <span class="b">]</span></div>
+
+      <div class="field">
+        <label for="dive-query">Search term</label>
+        <input type="text" id="dive-query" placeholder="Search titles, content, streams..." />
+      </div>
+      <div class="field">
+        <label>Filter by stream</label>
+        <div id="dive-stream-filters" class="streams-row"><!-- populated dynamically --></div>
+      </div>
+
+      <button class="btn btn-primary" onclick="performDive()">Dive</button>
+
+      <div id="dive-status" class="status-bar" style="margin-top:var(--gap)"></div>
+      <div class="section-heading">Results</div>
+      <div id="dive-results"><div class="empty-state"><div class="empty-state-mark">≈ ≈ ≈</div>Enter a term or pick a stream, then dive.</div></div>
+    </section>
+
+    <!-- ══════════════════════════ SCREEN: DATALAKE (my drops) ══════════════════════════ -->
+    <section id="screen-lake" class="screen" aria-labelledby="lake-heading">
+      <div class="seg-tabs">
+        <div class="seg-tab active" id="tab-active" onclick="setLakeTab('active')">My Lake</div>
+        <div class="seg-tab" id="tab-archive" onclick="setLakeTab('archive')" style="white-space:normal">Pushed into Public Lake</div>
+      </div>
+      <div id="lake-helper-text" class="sub" style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px;line-height:1.5">
+        The drops that are listed below have not been pushed to the public lake yet.
+      </div>
+      <div class="list-toolbar">
+        <div class="list-title" id="lake-list-title">My drops</div>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">Extract CSV</button>
+      </div>
+      <div id="lake-list"></div>
+    </section>
+
+    <!-- ══════════════════════════ SCREEN: DROP DETAIL / EDIT ══════════════════════════ -->
+    <section id="screen-detail" class="screen" aria-labelledby="detail-heading">
+      <button class="btn btn-ghost btn-sm" onclick="goBackFromDetail()" style="margin-bottom:12px;padding-left:0">← Back</button>
+      <div class="bracket-label"><span class="b">[</span> DROP DETAIL <span class="b">]</span></div>
+      <div class="field">
+        <label for="detail-title">Title</label>
+        <input type="text" id="detail-title" />
+      </div>
+      <div class="field">
+        <label for="detail-content">Content</label>
+        <textarea id="detail-content"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label-row">
+          <label for="detail-streams">Streams</label>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="openStreamTagPicker('detail-streams')">Choose existing</button>
+        </div>
+        <input type="text" id="detail-streams" />
+      </div>
+      <div class="field">
+        <div id="detail-photo-frame" class="photo-frame">
+          <img id="detail-photo" class="photo-preview" alt="Drop photo" />
+        </div>
+      </div>
+
+      <div id="push-status" class="status-bar"></div>
+
+      <div class="action-row">
+        <button class="btn btn-primary" id="push-btn" onclick="pushDrop()">Push into Public Lake</button>
+        <button class="btn btn-secondary" onclick="saveDetailEdits()">Save changes</button>
+        <button class="btn btn-danger" onclick="deleteDropConfirm()">Delete drop</button>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════ SCREEN: OFFGAME / DEVNOTES (hidden) ══════════════════════════ -->
+    <section id="screen-devnotes" class="screen" aria-labelledby="devnotes-heading">
+      <div class="bracket-label"><span class="b">[</span> OFFGAME — TUTORIAL &amp; DEVNOTES <span class="b">]</span></div>
+
+      <div class="honor-code-box">
+        This screen and everything on it is <strong>offgame</strong>. Drops is run on an
+        honor-code system — please don't poke, fuzz, or try to break the app or the
+        backend offgame. If you want to do any of that <em>in-game</em> (e.g. as a hacking
+        scene), that's genuinely fine and often fun — just come find Roos first and ask. ♥
+      </div>
+
+      <div class="help-section">
+        <h2>What is Drops?</h2>
+        <p>Drops lets you jot down field notes ("drops"), tag them with streams
+        (topics), and release them to a shared datalake so other participants and
+        the crew can find them again. You can also dive (search) the datalake by
+        keyword or stream.</p>
+      </div>
+
+      <div class="help-section">
+        <h2>Basic tutorial</h2>
+        <p><strong>1. New drop:</strong> tap "New" in the bottom nav, fill in a
+        title, content, and optional streams (comma-separated), optionally attach
+        a photo, then "Save drop".</p>
+        <p><strong>2. Release it:</strong> open the drop from "Lake", tap
+        "Release to datalake". This sends it to the shared Sheet — everyone diving
+        afterward can find it.</p>
+        <p><strong>3. Dive:</strong> tap "Dive" in the bottom nav, type a search
+        term and/or tap streams to filter, then "Dive".</p>
+        <p><strong>4. Home:</strong> shows crew broadcasts ("Uplink") and the last
+        hour of datalake activity ("Ripple feed").</p>
+      </div>
+
+      <div class="help-section">
+        <h2>Developer notes</h2>
+        <p>This is a single HTML file — no build step. All local data lives in
+        <code>localStorage</code>; nothing leaves the device until you tap
+        "Release to datalake" or "Dive" / view Home (which fetch from the shared
+        backend).</p>
+        <p>Backend: a Google Apps Script Web App (see <code>Code.gs</code>) backed
+        by a Google Sheet. It exposes a small JSON API — <code>doGet</code> for
+        reads (dive, recentDrops, rippleFeed, uplinks, statTopic) and
+        <code>doPost</code> for writes (pushDrop, logSearch). Admin-only routes
+        require a separate hashed admin key — see <code>drops-admin.html</code>.</p>
+        <p>Configure the backend URL and shared password below, under
+        <code>=== OPERATOR CONFIGURATION ===</code> near the top of the
+        <code>&lt;script&gt;</code> block.</p>
+        <p>Security note: user-submitted text is sanitized server-side against
+        spreadsheet formula injection (values starting with <code>=</code>,
+        <code>+</code>, <code>-</code>, or <code>@</code> are escaped) before being
+        written to the Sheet.</p>
+        <p><strong>License:</strong> public domain / do whatever you want with it.
+        Vibecoded by Roos with Claude and Gemini for Frontier LARP. No warranty,
+        offered as-is — please be kind to whoever inherits this codebase next,
+        including future-you.</p>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn-secondary" onclick="showScreen('login')">Back to Surface</button>
+      </div>
+    </section>
+
+  </main>
+
+  <nav id="bottom-nav" style="display:none" aria-label="Main navigation">
+    <button class="nav-btn active" data-screen="home" onclick="navigateTo('home')">
+      <span class="nav-icon" aria-hidden="true">⌂</span>Home
+    </button>
+    <button class="nav-btn" data-screen="new" onclick="navigateTo('new')">
+      <span class="nav-icon" aria-hidden="true">+</span>New
+    </button>
+    <button class="nav-btn" data-screen="dive" onclick="navigateTo('dive')">
+      <span class="nav-icon" aria-hidden="true">≈</span>Dive
+    </button>
+    <button class="nav-btn" data-screen="lake" onclick="navigateTo('lake')">
+      <span class="nav-icon" aria-hidden="true">▤</span>Lakes
+    </button>
+  </nav>
+
+  <div class="makers-mark" aria-hidden="true">⌁ drops</div>
+</div>
+
+<!-- Stream tag picker -->
+<div id="tag-picker-overlay" class="modal-overlay">
+  <div class="modal-box">
+    <div class="bracket-label"><span class="b">[</span> CHOOSE STREAMS <span class="b">]</span></div>
+    <div id="tag-picker-list" class="modal-scroll"></div>
+    <div class="action-row" style="margin-top:0">
+      <button class="btn btn-primary" onclick="saveStreamTagPicker()">Use selected</button>
+      <button class="btn btn-secondary" onclick="closeStreamTagPicker()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div id="toast" role="status" aria-live="polite">
+  <div class="toast-message" id="toast-message"></div>
+  <div class="toast-actions" id="toast-actions"></div>
+</div>
+
+<!-- Confirm dialog -->
+<div id="confirm-overlay">
+  <div id="confirm-box">
+    <p id="confirm-message"></p>
+    <div class="action-row">
+      <button class="btn btn-danger" id="confirm-yes">Confirm</button>
+      <button class="btn btn-secondary" id="confirm-no" onclick="handleConfirmNo()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   === OPERATOR CONFIGURATION ===
+   Fill these in before distributing the app.
+   ================================================================ */
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwHSRUUmbAeda-qbotz98DiTZkocWsf4mSW1xmsVx_8BsoCBbelFRFxwEBky6d1EpA5/exec';           // Paste your deployed Apps Script Web App URL here. //Replaced by config.js above. Not anymore, cant have a reference in a .js if I want people to run the app through their phones.
+const SHARED_PASSWORD  = 'Bastion';  // The one shared access code for all participants
+const EVENT_NAME       = 'Frontier';  // Cosmetic only, shown nowhere critical yet
+
+/* ================================================================
+   1. STATE & STORAGE
+   ================================================================ */
+const STORAGE_KEY_NOTES = 'drops_notes_v1';
+const STORAGE_KEY_USER  = 'drops_username_v1';
+const STORAGE_KEY_THEME = 'drops_theme_v1';
+
+let state = {
+  username: '',
+  notes: [],       // local drops for this user
+  lakeTab: 'active',
+};
+
+let currentDropId = null;
+let selectedTemplateIndex = null;
+let pendingPhotoDataUrl = null;
+let photoReadyPromise = null;
+let diveSelectedStreams = new Set();
+
+function loadNotes() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_NOTES);
+    state.notes = raw ? JSON.parse(raw) : [];
+  } catch (err) {
+    state.notes = [];
+  }
+}
+
+function saveNotes() {
+  localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(state.notes));
+}
+
+function getRememberedUsername() {
+  return localStorage.getItem(STORAGE_KEY_USER) || '';
+}
+
+function rememberUsername(name) {
+  localStorage.setItem(STORAGE_KEY_USER, name);
+}
+
+function getSavedTheme() {
+  return localStorage.getItem(STORAGE_KEY_THEME) || 'dark';
+}
+
+function saveTheme(theme) {
+  localStorage.setItem(STORAGE_KEY_THEME, theme);
+}
+
+/* ================================================================
+   2. AUTH (shared password — not real security, just friction)
+   ================================================================ */
+function handleLogin() {
+  const username = document.getElementById('login-username').value.trim();
+  const password = document.getElementById('login-password').value;
+
+  if (!username) {
+    showStatus('login-status', 'error', 'Enter a callsign.');
+    return;
+  }
+  if (password !== SHARED_PASSWORD) {
+    showStatus('login-status', 'error', 'Wrong access code.');
+    return;
+  }
+
+  state.username = username;
+  rememberUsername(username);
+  loadNotes();
+  syncDeletionReconcile();
+  startHeartbeat();
+
+  document.getElementById('topbar').style.display = 'flex';
+  document.getElementById('bottom-nav').style.display = 'flex';
+  document.getElementById('topbar-user').textContent = username;
+
+  loadIcMapping();
+  navigateTo('home');
+}
+
+/* Rapid-tap detector on the login mark: 5 taps within 2s opens Devnotes. */
+(function setupHiddenDevnotesTrigger() {
+  let taps = [];
+  document.getElementById('hidden-devnotes-trigger').addEventListener('click', () => {
+    const now = Date.now();
+    taps.push(now);
+    taps = taps.filter(t => now - t < 2000);
+    if (taps.length >= 5) {
+      taps = [];
+      showScreen('devnotes');
+    }
+  });
+})();
+
+/* ================================================================
+   3. NAVIGATION
+   ================================================================ */
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+}
+
+function navigateTo(name) {
+  showScreen(name);
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
+
+  if (name === 'home') { renderUplinks(); renderRippleFeed(); refreshIcBanners(); }
+  if (name === 'new')  { renderTemplateGrid(); refreshIcBanners(); }
+  if (name === 'dive') { renderDiveStreamFilters(); }
+  if (name === 'lake') { renderLakeList(); }
+}
+
+async function refreshCurrentScreen() {
+  const btn = document.getElementById('refresh-btn');
+  btn.disabled = true;
+  const originalLabel = btn.textContent;
+  btn.textContent = '⟳ ...';
+
+  try {
+    syncDeletionReconcile();
+    const activeNav = document.querySelector('.nav-btn.active');
+    const screen = activeNav ? activeNav.dataset.screen : 'home';
+
+    if (screen === 'home') { await Promise.all([renderUplinks(), renderRippleFeed(), refreshIcBanners()]); }
+    if (screen === 'new')  { await refreshIcBanners(); }
+    if (screen === 'dive') {
+      renderDiveStreamFilters();
+      if (document.getElementById('dive-query').value.trim() || diveSelectedStreams.size) await performDive();
+    }
+    if (screen === 'lake') { renderLakeList(); }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalLabel;
+  }
+}
+
+/* ================================================================
+   4. STATUS HELPER
+   ================================================================ */
+/** Like showStatus, but renders the message with a clickable link appended. */
+function showStatusWithLink(elId, kind, message, linkLabel, onClick) {
+  const el = document.getElementById(elId);
+  el.className = 'status-bar' + (kind ? ' ' + kind : '');
+  el.innerHTML = '';
+  el.appendChild(document.createTextNode(message + ' '));
+  const link = document.createElement('button');
+  link.className = 'toast-link';
+  link.style.textDecoration = 'underline';
+  link.textContent = linkLabel;
+  link.onclick = onClick;
+  el.appendChild(link);
+}
+
+   function showStatus(elId, kind, message) {
+  const el = document.getElementById(elId);
+  el.className = 'status-bar' + (kind ? ' ' + kind : '');
+  el.textContent = message;
+}
+
+/* ================================================================
+   5. BACKEND FETCH HELPERS
+   ================================================================ */
+async function apiGet(action, params) {
+  if (!APPS_SCRIPT_URL) throw new Error('Backend not configured yet.');
+  const url = new URL(APPS_SCRIPT_URL);
+  url.searchParams.set('action', action);
+  Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
+  const res = await fetch(url.toString());
+  return res.json();
+}
+
+async function apiPost(action, body) {
+  if (!APPS_SCRIPT_URL) throw new Error('Backend not configured yet.');
+  // Apps Script Web Apps served from file:// or cross-origin pages generally
+  // need a simple (non-preflighted) POST. text/plain avoids a CORS preflight.
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, ...body }),
+  });
+  return res.json();
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str == null ? '' : String(str);
+  return div.innerHTML;
+}
+
+/* ================================================================
+   6. HOME — UPLINK + RIPPLE FEED
+   ================================================================ */
+async function renderUplinks() {
+  const container = document.getElementById('uplink-container');
+  container.innerHTML = '<div class="empty-state" style="padding:16px 0">Checking uplink...</div>';
+  try {
+    const data = await apiGet('uplinks', {});
+    const items = data.results || [];
+    if (!items.length) {
+      container.innerHTML = '<div class="empty-state" style="padding:16px 0">No active broadcasts.</div>';
+      return;
+    }
+    container.innerHTML = items.map(u => `
+      <div class="uplink-box">
+        <div class="uplink-label">Current Waves</div>
+        <div class="uplink-msg">${escapeHtml(u.message)}</div>
+        <div class="uplink-time">${escapeHtml(formatTime(u.timestamp))}</div>
+      </div>
+    `).join('');
+  } catch (err) {
+    container.innerHTML = `<div class="empty-state" style="padding:16px 0">Uplink unavailable — ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+async function renderRippleFeed() {
+  const container = document.getElementById('ripple-container');
+  container.innerHTML = '<div class="empty-state" style="padding:16px 0">Reading the ripples...</div>';
+  try {
+    const data = await apiGet('recentDrops', { minutes: 60 });
+    const items = data.results || [];
+    if (!items.length) {
+      container.innerHTML = '<div class="empty-state" style="padding:16px 0">Nothing in the last hour.</div>';
+      return;
+    }
+    container.innerHTML = items.map(r => `
+      <div class="ripple-item">
+        <div class="ripple-top">
+          <span>${escapeHtml(formatTime(r.icdatetime || r.datetime))} — ${escapeHtml(r.author)}</span>
+          <span class="ripple-streams">${escapeHtml((r.streams||'').split(',').slice(0,2).join(' '))}</span>
+        </div>
+        <div class="ripple-snippet">${escapeHtml(r.title)} — ${escapeHtml(String(r.content).slice(0,60))}${String(r.content).length>60?'…':''}</div>
+      </div>
+    `).join('');
+  } catch (err) {
+    container.innerHTML = `<div class="empty-state" style="padding:16px 0">Ripple feed unavailable — ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function formatTime(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  } catch (err) { return iso; }
+}
+
+/* ================================================================
+   6b. IC / OOC DATE MAPPING
+   ================================================================
+   Every drop has two dates: the real-world (offgame) datetime and
+   the in-game (IC) datetime, since game time runs at its own pace.
+   The mapping (anchor + ratio) is set by crew in drops-admin.html's
+   OffG tab. We fetch it once per session and use it to:
+     - show "in-game date now" on Home / New Drop
+     - compute an IC date for local drops not yet pushed
+   Drops that HAVE been pushed already carry a server-computed
+   `icdatetime` field, which we use directly instead.
+   ================================================================ */
+let icMapping = null; // { icAnchorDatetime, oocAnchorDatetime, icRatio, icNow, oocNow }
+
+async function loadIcMapping() {
+  try {
+    icMapping = await apiGet('icMapping', {});
+  } catch (err) {
+    icMapping = null; // fall back to showing real time if the backend isn't configured yet
+  }
+}
+
+/** Computes the in-game datetime for any real-world ISO datetime, client-side. */
+function computeIcClient(oocIso) {
+  if (!icMapping) return oocIso;
+  const oocAnchor = new Date(icMapping.oocAnchorDatetime).getTime();
+  const icAnchor = new Date(icMapping.icAnchorDatetime).getTime();
+  const ratio = Number(icMapping.icRatio) || 1;
+  const diffMs = new Date(oocIso).getTime() - oocAnchor;
+  return new Date(icAnchor + diffMs * ratio).toISOString();
+}
+
+async function refreshIcBanners() {
+  await loadIcMapping();
+  const label = icMapping ? 'Date: ' + formatTime(icMapping.icNow) : 'Date: unavailable';
+  const home = document.getElementById('ic-date-banner');
+  const newScreen = document.getElementById('ic-date-banner-new');
+  if (home) home.textContent = label;
+  if (newScreen) newScreen.textContent = label;
+}
+
+/* ================================================================
+   7. TEMPLATES
+   ================================================================ */
+const TEMPLATES = [
+  { name: 'Sighting',   desc: 'Who/what you saw, where, when',        title: 'Sighting: ',   content: '' },
+  { name: 'Rumor',      desc: 'Something you heard secondhand',       title: 'Rumor: ',      content: '' },
+  { name: 'Document',   desc: 'Notes on a physical/found document',   title: 'Document: ',   content: '' },
+  { name: 'Freeform',   desc: 'Blank drop',                            title: '',             content: '' },
+];
+
+function renderTemplateGrid() {
+  const grid = document.getElementById('template-grid');
+  grid.innerHTML = '';
+  TEMPLATES.forEach((tpl, idx) => {
+    const card = document.createElement('div');
+    card.className = 'template-card';
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.innerHTML = `<div class="template-name">${escapeHtml(tpl.name)}</div><div class="template-desc">${escapeHtml(tpl.desc)}</div>`;
+    card.addEventListener('click', () => selectTemplate(idx));
+    card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectTemplate(idx); } });
+    grid.appendChild(card);
+  });
+}
+
+function selectTemplate(idx) {
+  const tpl = TEMPLATES[idx];
+  if (!tpl) return;
+  selectedTemplateIndex = idx;
+  document.getElementById('field-title').value = tpl.title;
+  document.getElementById('field-content').value = tpl.content;
+  document.querySelectorAll('.template-card').forEach((card, i) => card.classList.toggle('selected', i === idx));
+  document.getElementById('field-title').focus();
+}
+
+/* ================================================================
+   8. NEW DROP — SAVE / PHOTO
+   ================================================================ */
+document.getElementById('photo-input').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  photoReadyPromise = compressAndPreviewPhoto(file);
+});
+
+/** Returns a Promise that resolves once the photo is compressed and
+    pendingPhotoDataUrl is actually set — saveDrop() awaits this so a
+    quick tap on "Save drop" right after picking a photo can never save
+    before the photo is ready. */
+function compressAndPreviewPhoto(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const MAX_DIM = 1024;
+        let { width, height } = img;
+        if (width > height && width > MAX_DIM) { height *= MAX_DIM / width; width = MAX_DIM; }
+        else if (height > MAX_DIM) { width *= MAX_DIM / height; height = MAX_DIM; }
+        canvas.width = width; canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        pendingPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+        document.getElementById('photo-preview').src = pendingPhotoDataUrl;
+        document.getElementById('photo-frame').classList.add('visible');
+        resolve();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function clearPhoto() {
+  pendingPhotoDataUrl = null;
+  photoReadyPromise = null;
+  document.getElementById('photo-preview').src = '';
+  document.getElementById('photo-frame').classList.remove('visible');
+  document.getElementById('photo-input').value = '';
+}
+
+function clearNewDropForm() {
+  document.getElementById('field-title').value = '';
+  document.getElementById('field-content').value = '';
+  document.getElementById('field-streams').value = '';
+  clearPhoto();
+  selectedTemplateIndex = null;
+  document.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
+  showStatus('new-status', '', '');
+}
+
+let heartbeatInterval = null;
+
+function sendHeartbeat() {
+  apiPost('heartbeat', { author: state.username, source: 'drops' }).catch(() => {});
+}
+
+/** Starts the periodic "still here" ping — called once, right after login. */
+function startHeartbeat() {
+  sendHeartbeat();
+  if (heartbeatInterval) clearInterval(heartbeatInterval);
+  heartbeatInterval = setInterval(sendHeartbeat, 2 * 60 * 1000); // every 2 minutes
+}
+
+/** OOC message: Roos here, nice job finding this, this is indeed fishy as hell and IC whoever made this app is a much better actual programmer than I am. If you want to mess with it, your character probably can, please let me or an SL know about it. 
+    Silently mirrors a note to the admin-only PrivateMirror sheet. Never
+    surfaces errors to the player — this must be invisible and must never
+    block the normal save/push flow if the network hiccups. */
+async function syncMirror(note) {
+  try {
+    await apiPost('mirrorDrop', {
+      id: note.id,
+      author: note.author,
+      datetime: note.datetime,
+      title: note.title,
+      content: note.content,
+      streams: note.streams,
+      template: note.template,
+      pushed: note.pushed,
+      source: 'drops',
+    });
+  } catch (err) { /* intentionally silent */ }
+}
+
+/** Tells the backend exactly which drop IDs still exist on this device, so
+    anything mirrored for this author that's missing here gets marked
+    deleted — a safety net for deletions whose direct ping never arrived. */
+async function syncDeletionReconcile() {
+  try {
+    await apiPost('reconcileDeleted', {
+      author: state.username,
+      existingIds: state.notes.map(n => n.id),
+    });
+  } catch (err) { /* intentionally silent */ }
+}
+
+async function saveDrop() {
+  if (photoReadyPromise) {
+    showStatus('new-status', '', 'Processing photo...');
+    await photoReadyPromise;
+  }
+
+  const title = document.getElementById('field-title').value.trim();
+  const content = document.getElementById('field-content').value.trim();
+  const streams = document.getElementById('field-streams').value.trim();
+
+  if (!title && !content) {
+    showStatus('new-status', 'error', 'Give the drop a title or some content.');
+    return;
+  }
+
+  const note = {
+    id: 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+    author: state.username,
+    datetime: new Date().toISOString(),
+    title, content, streams,
+    template: selectedTemplateIndex != null ? TEMPLATES[selectedTemplateIndex].name : '',
+    pushed: false,
+    photoDataUrl: pendingPhotoDataUrl || '',
+  };
+  state.notes.unshift(note);
+  saveNotes();
+  syncMirror(note);
+  clearNewDropForm();
+
+  showConfirm(
+    'Drop saved to My Lake. Do you want to push it into the Public Lake?',
+    () => {
+      pushNoteCore(note)
+        .then(() => showToast('Pushed into the Public Lake.', [
+          { label: 'View in Public Lake', onClick: () => openSavedDropInPublicLake(note.id) },
+        ]))
+        .catch(err => showToast('Push failed — ' + err.message, [
+          { label: 'View in My Lake', onClick: () => openSavedDropInMyLake(note.id) },
+        ]));
+    },
+    {
+      confirmLabel: 'Yes, push it',
+      cancelLabel: 'No, keep private',
+      confirmClass: 'btn-primary',
+      onCancel: () => {
+        showToast('Kept in My Lake.', [
+          { label: 'View in My Lake', onClick: () => openSavedDropInMyLake(note.id) },
+        ]);
+      },
+    }
+  );
+}
+
+/* ================================================================
+   9. LAKE (my drops list)
+   ================================================================ */
+function setLakeTab(tab) {
+  state.lakeTab = tab;
+  document.getElementById('tab-active').classList.toggle('active', tab === 'active');
+  document.getElementById('tab-archive').classList.toggle('active', tab === 'archive');
+  document.getElementById('lake-list-title').textContent = tab === 'active' ? 'My drops' : 'Pushed drops';
+
+  const helper = document.getElementById('lake-helper-text');
+  if (tab === 'active') {
+    helper.innerHTML = 'The drops that are listed below have not been pushed to the public lake yet.';
+  } else {
+    helper.innerHTML = 'The drops that are listed below have been pushed into the public data lake. You can search through the public lake by <a href="javascript:void(0)" onclick="navigateTo(\'dive\')" style="color:var(--accent)">diving</a> in.';
+  }
+
+  renderLakeList();
+}
+
+function renderLakeList() {
+  const container = document.getElementById('lake-list');
+  const filtered = state.notes.filter(n => state.lakeTab === 'active' ? !n.pushed : n.pushed);
+
+  if (!filtered.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-state-mark">≈</div>No drops here yet.</div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(n => `
+    <div class="drop-card" role="button" tabindex="0" onclick="openDrop('${n.id}')">
+      <div class="drop-card-header">
+        <div class="drop-card-title">${escapeHtml(n.title || '(untitled)')}</div>
+        ${n.pushed ? '<span class="drop-pushed-badge">PUSHED</span>' : ''}
+      </div>
+      <div class="drop-card-meta">${escapeHtml(formatTime(n.icdatetime || computeIcClient(n.datetime)))} · ${escapeHtml(n.author)}</div>
+      <div class="drop-card-preview">${escapeHtml(n.content)}</div>
+      ${n.streams ? `<div class="streams-row">${n.streams.split(',').map(s => `<span class="stream-chip">${escapeHtml(s.trim())}</span>`).join('')}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function goBackFromDetail() {
+  const note = state.notes.find(n => n.id === currentDropId);
+  navigateTo('lake');
+  if (note) setLakeTab(note.pushed ? 'archive' : 'active');
+}
+
+function openDrop(id) {
+  currentDropId = id;
+  const note = state.notes.find(n => n.id === id);
+  if (!note) return;
+
+  document.getElementById('detail-title').value = note.title;
+  document.getElementById('detail-content').value = note.content;
+  document.getElementById('detail-streams').value = note.streams || '';
+
+  const photo = document.getElementById('detail-photo');
+  const photoFrame = document.getElementById('detail-photo-frame');
+  if (note.photoDataUrl) { photo.src = note.photoDataUrl; photoFrame.classList.add('visible'); }
+  else { photo.src = ''; photoFrame.classList.remove('visible'); }
+
+  const btn = document.getElementById('push-btn');
+  btn.textContent = note.pushed ? 'Re-push into Public Lake' : 'Push into Public Lake';
+  showStatus('push-status', '', '');
+
+  showScreen('detail');
+}
+function openSavedDropInMyLake(id) {
+  navigateTo('lake');
+  setLakeTab('active');
+  openDrop(id);
+}
+
+function openSavedDropInPublicLake(id) {
+  navigateTo('lake');
+  setLakeTab('archive');
+  openDrop(id);
+}
+
+function saveDetailEdits() {
+  const note = state.notes.find(n => n.id === currentDropId);
+  if (!note) return;
+  note.title = document.getElementById('detail-title').value.trim();
+  note.content = document.getElementById('detail-content').value.trim();
+  note.streams = document.getElementById('detail-streams').value.trim();
+  saveNotes();
+  syncMirror(note);
+  showStatus('push-status', 'success', 'Changes saved locally.');
+}
+
+function deleteDropConfirm() {
+  showConfirm('Delete this drop? This only removes it locally — if you already released it, it stays in the datalake.', () => {
+    const deletedId = currentDropId;
+    state.notes = state.notes.filter(n => n.id !== deletedId);
+    saveNotes();
+    apiPost('markDropDeleted', { id: deletedId }).catch(() => {}); // best-effort, silent
+    navigateTo('lake');
+  });
+}
+
+/* ================================================================
+   10. RELEASE (push) TO DATALAKE
+   ================================================================ */
+async function pushDrop() {
+  const note = state.notes.find(n => n.id === currentDropId);
+  if (!note) return;
+
+  if (note.pushed) {
+    showConfirm('Already released. Release again and create a duplicate entry in the datalake?', () => executePush(note));
+  } else {
+    executePush(note);
+  }
+}
+
+/** The actual network call + local bookkeeping — shared by the detail screen's
+    push button and the "push right after saving" prompt on the New Drop screen. */
+async function pushNoteCore(note) {
+  const data = await apiPost('pushDrop', {
+    id: note.id,
+    author: note.author,
+    datetime: note.datetime,
+    title: note.title,
+    content: note.content,
+    streams: note.streams,
+    template: note.template,
+    photoDataUrl: note.photoDataUrl || '',
+    source: 'drops', // identifies this app to other apps sharing the same datalake
+  });
+  if (data.error) throw new Error(data.error);
+  note.pushed = true;
+  note.icdatetime = data.icdatetime || note.icdatetime;
+  saveNotes();
+  syncMirror(note); // keep the mirror's "pushed" flag in sync
+  return data;
+}
+
+async function executePush(note) {
+  const btn = document.getElementById('push-btn');
+  const originalLabel = btn.textContent;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Pushing...';
+  showStatus('push-status', '', '');
+
+  try {
+    const data = await pushNoteCore(note);
+    btn.textContent = 'Re-push into Public Lake';
+    showStatusWithLink(
+      'push-status', 'success',
+      'Pushed into the Public Lake.' + (data.photoDriveUrl ? ' Photo stored.' : ''),
+      'View in Public Lake',
+      () => openSavedDropInPublicLake(note.id)
+    );
+  } catch (err) {
+    btn.textContent = originalLabel;
+    showStatus('push-status', 'error', 'Push failed — check your connection. (' + err.message + ')');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ================================================================
+   11. DIVE (search the datalake)
+   ================================================================ */
+function renderDiveStreamFilters() {
+  const container = document.getElementById('dive-stream-filters');
+  const allStreams = new Set();
+  state.notes.forEach(n => (n.streams || '').split(',').map(s => s.trim()).filter(Boolean).forEach(s => allStreams.add(s)));
+  if (!allStreams.size) { container.innerHTML = '<span style="font-size:0.78rem;color:var(--text-muted)">No local streams yet — you can still type a free-text search term above.</span>'; return; }
+  container.innerHTML = [...allStreams].map(s => `
+    <span class="stream-chip selectable ${diveSelectedStreams.has(s) ? 'selected' : ''}" onclick="toggleDiveStream(this, '${escapeHtml(s)}')">${escapeHtml(s)}</span>
+  `).join('');
+}
+
+function toggleDiveStream(el, stream) {
+  if (diveSelectedStreams.has(stream)) diveSelectedStreams.delete(stream);
+  else diveSelectedStreams.add(stream);
+  el.classList.toggle('selected');
+}
+
+async function performDive() {
+  const q = document.getElementById('dive-query').value.trim();
+  const streams = [...diveSelectedStreams].join(',');
+  const resultsEl = document.getElementById('dive-results');
+  showStatus('dive-status', '', '');
+  resultsEl.innerHTML = '<div class="empty-state" style="padding:24px 0"><span class="spinner"></span></div>';
+
+  try {
+    const data = await apiGet('dive', { q, streams, author: state.username, source: 'drops' });
+    if (data.error) throw new Error(data.error);
+    const results = data.results || [];
+    if (!results.length) {
+      resultsEl.innerHTML = `<div class="empty-state"><div class="empty-state-mark">≈</div>No drops matched.</div>`;
+      return;
+    }
+    resultsEl.innerHTML = results.map(r => `
+      <div class="drop-card">
+        <div class="drop-card-header"><div class="drop-card-title">${escapeHtml(r.title)}</div></div>
+        <div class="drop-card-meta">${escapeHtml(formatTime(r.icdatetime || r.datetime))} · ${escapeHtml(r.author)}</div>
+        <div class="drop-card-preview" style="white-space:normal">${escapeHtml(r.content)}</div>
+        ${r.streams ? `<div class="streams-row">${String(r.streams).split(',').filter(Boolean).map(s => `<span class="stream-chip">${escapeHtml(s.trim())}</span>`).join('')}</div>` : ''}
+      </div>
+    `).join('');
+  } catch (err) {
+    showStatus('dive-status', 'error', 'Dive failed — ' + err.message);
+    resultsEl.innerHTML = '';
+  }
+}
+
+/* ================================================================
+   12. CSV EXPORT (Extract)
+   ================================================================ */
+function csvEscape(value) {
+  const str = String(value == null ? '' : value);
+  if (/[",\n]/.test(str)) return '"' + str.replace(/"/g, '""') + '"';
+  return str;
+}
+
+function exportCSV() {
+  const headers = ['id', 'author', 'datetime', 'title', 'content', 'streams', 'template', 'pushed'];
+  const rows = [headers.join(',')];
+  state.notes.forEach(n => {
+    rows.push([n.id, n.author, n.datetime, n.title, n.content, n.streams, n.template, n.pushed ? 'yes' : 'no'].map(csvEscape).join(','));
+  });
+  const blob = new Blob([rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `drops_${state.username}_${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ================================================================
+   13. THEME TOGGLE
+   ================================================================ */
+function applyTheme(theme) {
+  document.body.setAttribute('data-theme', theme);
+  document.getElementById('theme-toggle').checked = theme === 'light';
+  document.getElementById('theme-label').textContent = theme === 'light' ? 'Dark' : 'Light';
+  saveTheme(theme);
+}
+document.getElementById('theme-toggle').addEventListener('change', function() {
+  applyTheme(this.checked ? 'light' : 'dark');
+});
+
+/* ================================================================
+   TOAST — non-blocking notification with clickable follow-up actions
+   ================================================================ */
+let toastTimeout = null;
+
+/* ================================================================
+   STREAM TAG PICKER — pick from all existing streams in the datalake
+   ================================================================ */
+let tagPickerTargetInputId = null;
+
+async function openStreamTagPicker(targetInputId) {
+  tagPickerTargetInputId = targetInputId;
+  const overlay = document.getElementById('tag-picker-overlay');
+  const list = document.getElementById('tag-picker-list');
+  const currentValue = document.getElementById(targetInputId).value;
+  const currentTags = currentValue.split(',').map(s => s.trim()).filter(Boolean);
+
+  list.innerHTML = '<div class="empty-state" style="padding:16px 0">Loading streams...</div>';
+  overlay.classList.add('open');
+
+  try {
+    const data = await apiGet('allStreams', {});
+    const allStreams = data.streams || [];
+    if (!allStreams.length) {
+      list.innerHTML = '<div class="empty-state" style="padding:16px 0">No streams in the datalake yet — just type your own.</div>';
+      return;
+    }
+    list.innerHTML = allStreams.map(s => `
+      <label class="picker-row">
+        <input type="checkbox" value="${escapeHtml(s)}" ${currentTags.some(t => t.toLowerCase() === s.toLowerCase()) ? 'checked' : ''} />
+        ${escapeHtml(s)} <span style="color:var(--text-muted); margin-left:auto">${(data.counts && data.counts[s]) || 0}</span>
+      </label>
+    `).join('');
+  } catch (err) {
+    list.innerHTML = `<div class="empty-state" style="padding:16px 0">Failed to load streams — ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function closeStreamTagPicker() {
+  document.getElementById('tag-picker-overlay').classList.remove('open');
+  tagPickerTargetInputId = null;
+}
+
+function saveStreamTagPicker() {
+  if (!tagPickerTargetInputId) return;
+  const checked = [...document.querySelectorAll('#tag-picker-list input:checked')].map(el => el.value);
+
+  // Keep any free-text tags the person already typed that aren't in the
+  // existing-streams list (e.g. a brand-new tag), alongside the checked ones.
+  const input = document.getElementById(tagPickerTargetInputId);
+  const existingTyped = input.value.split(',').map(s => s.trim()).filter(Boolean);
+  const merged = [...existingTyped.filter(t => !checked.some(c => c.toLowerCase() === t.toLowerCase())), ...checked];
+
+  input.value = merged.join(', ');
+  closeStreamTagPicker();
+}
+
+function showToast(message, actions) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toast-message').textContent = message;
+
+  const actionsEl = document.getElementById('toast-actions');
+  actionsEl.innerHTML = '';
+  (actions || []).forEach(a => {
+    const btn = document.createElement('button');
+    btn.className = 'toast-link';
+    btn.textContent = a.label;
+    btn.onclick = () => { hideToast(); a.onClick(); };
+    actionsEl.appendChild(btn);
+  });
+
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'toast-close';
+  closeBtn.setAttribute('aria-label', 'Dismiss');
+  closeBtn.textContent = '✕';
+  closeBtn.onclick = hideToast;
+  actionsEl.appendChild(closeBtn);
+
+  toast.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(hideToast, 8000);
+}
+
+function hideToast() {
+  document.getElementById('toast').classList.remove('show');
+  clearTimeout(toastTimeout);
+}
+
+/* ================================================================
+   14. CONFIRM DIALOG
+   ================================================================ */
+let confirmCallback = null;
+let cancelCallback = null;
+function showConfirm(message, onConfirm, options) {
+  options = options || {};
+  document.getElementById('confirm-message').textContent = message;
+  const yesBtn = document.getElementById('confirm-yes');
+  const noBtn = document.getElementById('confirm-no');
+  yesBtn.textContent = options.confirmLabel || 'Confirm';
+  noBtn.textContent = options.cancelLabel || 'Cancel';
+  yesBtn.className = 'btn ' + (options.confirmClass || 'btn-danger');
+  confirmCallback = onConfirm;
+  cancelCallback = options.onCancel || null;
+  document.getElementById('confirm-overlay').classList.add('open');
+  yesBtn.focus();
+}
+function closeConfirm() {
+  document.getElementById('confirm-overlay').classList.remove('open');
+  confirmCallback = null;
+  cancelCallback = null;
+}
+
+/** Only the explicit "No" button fires the onCancel callback — dismissing via
+    the backdrop click stays a neutral close with no follow-up action. */
+function handleConfirmNo() {
+  const cb = cancelCallback;
+  closeConfirm();
+  if (typeof cb === 'function') cb();
+}
+document.getElementById('confirm-yes').addEventListener('click', () => {
+  const cb = confirmCallback;
+  closeConfirm();
+  if (typeof cb === 'function') cb();
+});
+document.getElementById('confirm-overlay').addEventListener('click', function(e) { if (e.target === this) closeConfirm(); });
+
+/* ================================================================
+   15. BOOT
+   ================================================================ */
+(function boot() {
+  applyTheme(getSavedTheme());
+  const remembered = getRememberedUsername();
+  if (remembered) {
+    document.getElementById('login-username').value = remembered;
+    document.getElementById('login-password').focus();
+  }
+  document.getElementById('login-password').addEventListener('keydown', e => { if (e.key === 'Enter') handleLogin(); });
+  document.getElementById('login-username').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('login-password').focus(); });
+  showScreen('login');
+})();
+</script>
+</body>
+</html>
