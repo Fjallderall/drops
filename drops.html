@@ -535,7 +535,8 @@
       <div id="new-status" class="status-bar"></div>
 
       <div class="action-row">
-        <button class="btn btn-primary" onclick="saveDrop()">Save drop</button>
+        <button class="btn btn-primary" onclick="saveDrop(true)">Save &amp; push</button>
+        <button class="btn btn-secondary" onclick="saveDrop(false)">Save drop</button>
         <button class="btn btn-secondary" onclick="clearNewDropForm()">Clear form</button>
       </div>
     </section>
@@ -571,7 +572,7 @@
       </div>
       <div class="list-toolbar">
         <div class="list-title" id="lake-list-title">My drops</div>
-        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">Extract CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">Export all drops (backup CSV)</button>
       </div>
       <div id="lake-list"></div>
     </section>
@@ -758,8 +759,16 @@ function loadNotes() {
   }
 }
 
+/** Returns true if saved. On failure (usually storage quota, e.g. too many
+    photos) it warns the user instead of silently losing data. */
 function saveNotes() {
-  localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(state.notes));
+  try {
+    localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(state.notes));
+    return true;
+  } catch (err) {
+    showToast('Could not save on this device — storage is full. Push or export your drops, then delete some (photos take the most space).');
+    return false;
+  }
 }
 
 function getRememberedUsername() {
@@ -1149,7 +1158,7 @@ async function syncDeletionReconcile() {
   } catch (err) { /* intentionally silent */ }
 }
 
-async function saveDrop() {
+async function saveDrop(pushAfter) {
   if (photoReadyPromise) {
     showStatus('new-status', '', 'Processing photo...');
     await photoReadyPromise;
@@ -1174,32 +1183,25 @@ async function saveDrop() {
     photoDataUrl: pendingPhotoDataUrl || '',
   };
   state.notes.unshift(note);
-  saveNotes();
+  if (!saveNotes()) { state.notes.shift(); return; } // form stays filled so nothing is lost
   syncMirror(note);
   clearNewDropForm();
 
-  showConfirm(
-    'Drop saved to My Lake. Do you want to push it into the Public Lake?',
-    () => {
-      pushNoteCore(note)
-        .then(() => showToast('Pushed into the Public Lake.', [
-          { label: 'View in Public Lake', onClick: () => openSavedDropInPublicLake(note.id) },
-        ]))
-        .catch(err => showToast('Push failed — ' + err.message, [
-          { label: 'View in My Lake', onClick: () => openSavedDropInMyLake(note.id) },
-        ]));
-    },
-    {
-      confirmLabel: 'Yes, push it',
-      cancelLabel: 'No, keep private',
-      confirmClass: 'btn-primary',
-      onCancel: () => {
-        showToast('Kept in My Lake.', [
-          { label: 'View in My Lake', onClick: () => openSavedDropInMyLake(note.id) },
-        ]);
-      },
-    }
-  );
+  if (!pushAfter) {
+    showToast('Drop saved to My Lake.', [
+      { label: 'View in My Lake', onClick: () => openSavedDropInMyLake(note.id) },
+    ]);
+    return;
+  }
+
+  showToast('Drop saved. Pushing...');
+  pushNoteCore(note)
+    .then(() => showToast('Pushed into the Public Lake.', [
+      { label: 'View in Public Lake', onClick: () => openSavedDropInPublicLake(note.id) },
+    ]))
+    .catch(err => showToast('Saved, but push failed — ' + err.message, [
+      { label: 'View in My Lake', onClick: () => openSavedDropInMyLake(note.id) },
+    ]));
 }
 
 /* ================================================================
@@ -1287,7 +1289,7 @@ function saveDetailEdits() {
   note.title = document.getElementById('detail-title').value.trim();
   note.content = document.getElementById('detail-content').value.trim();
   note.streams = document.getElementById('detail-streams').value.trim();
-  saveNotes();
+  if (!saveNotes()) return;
   syncMirror(note);
   showStatus('push-status', 'success', 'Changes saved locally.');
 }
@@ -1308,6 +1310,9 @@ function deleteDropConfirm() {
 async function pushDrop() {
   const note = state.notes.find(n => n.id === currentDropId);
   if (!note) return;
+
+  // Make sure what's on screen is what gets pushed.
+  saveDetailEdits();
 
   if (note.pushed) {
     showConfirm('Already released. Release again and create a duplicate entry in the datalake?', () => executePush(note));
