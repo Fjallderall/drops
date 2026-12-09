@@ -26,13 +26,14 @@
 5. Apps Script URL and the shared password are readable in the public page source (known, accepted).
 6. Not touched yet: `drops-admin.html` and `drops-status.html` have no colour themes and no offline handling.
 
-## Next: Droppy (digital pet)
-Modelled on the Cyberrat in the repo `Fjallderall/gewoven-notities`, file `GewovenNotities-source.txt`: CSS around line 914 (`.rat-terminal`), logic from line 5516 (`// ---------- cyberrat`). How the rat works:
-- Stats (hunger, energy, happy; 0-100) decay over real elapsed time (`RAT_DECAY_PER_HOUR`), also while the app is closed (`checkRatDecay` compares `Date.now()` with the last-seen time).
-- Mood tier from the lowest stat (thriving / ok / struggling / urgent) drives glyph opacity, an emoticon in a frame, an ASCII stat bar (`[||||....]`) and the alarm colour.
-- Actions feed / play / rest change stats and print a flavour line to a log; tapping the face gives an affection line; asking for a quote costs a little and is refused when urgent.
-- Idle ticks every 20 s add behaviour, quote or whisper lines to the log. Text pools are local fallbacks that a Sheet can replace (`applyRatSheetContent`); whispers are player-submitted through the backend.
-Open design questions are listed in the chat that produced this file; decisions made there are recorded below once taken.
+## Droppy (digital pet) - built
+Own tab (fifth nav button), ASCII drop face, modelled on the Cyberrat in `Fjallderall/gewoven-notities` (`GewovenNotities-source.txt`, from `// ---------- cyberrat`).
+- Per callsign in localStorage (`drops_droppy_v1_<callsign>`): stats food/energy/mood decay over real time (4 / 3 / 3.5 per hour), mood tier from the lowest stat, urgent tier turns the panel to the danger colour.
+- Feeding: each real drop feeds once on save (+18 food, +4 mood) and once more on a successful push (+14 food, +6 mood), tracked in `fedIds`. Play and Rest buttons; tapping the face gives an affection line; Feed button opens New.
+- Text pools are built in (`DR_POOLS_DEFAULT`) and can be replaced from the Sheet tab `DroppyContent` (columns type, text, emoticon; types behaviour, neglect, quote, affection, feed, push, play, rest, whisperprompt; `[name]` is replaced by Droppy's name). Last answer is cached for offline.
+- Whispers: players send up to 144 characters (`droppyWhisper`, 30 s limit per author) to Sheet tab `DroppyWhispers` (timestamp, author, text, name, hidden). The author is stored for the organisers only and never sent to players; the app says so. Set `hidden` to `yes` to remove a whisper. `droppyContent` returns the latest 40 visible whispers.
+- **Needs a redeploy of Code.gs** (new sheets are created automatically on first request). Until then the app falls back to the built-in lines and whispers show an error.
+- Service worker cache bumped to `drops-shell-v2`.
 
 ## Test notes
 Checked in headless Chromium at 390 x 844 with a mocked backend: login and reload, draft restore, offline save and push, auto-flush on `online`, cached Home, Dive paging, offline search, restore, accent persistence. Not tested on a real phone or against the real Apps Script.

@@ -503,6 +503,26 @@
   @media (min-width: 480px) {
     #screen-login { max-width: 400px; margin: 0 auto; }
   }
+
+  /* ── Droppy (digital pet) ── */
+  .dr-panel { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 14px; margin-bottom: var(--gap); }
+  .dr-panel.dr-urgent { border-color: var(--danger); color: var(--danger); }
+  .dr-panel.dr-urgent .dr-name, .dr-panel.dr-urgent .dr-mood { color: var(--danger); }
+  .dr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .dr-name { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); font-size: 0.95rem; background: none; border: none; font-family: var(--font-ui); padding: 4px 0; min-height: 44px; cursor: pointer; text-align: left; }
+  .dr-name-input { width: 11em; text-transform: uppercase; }
+  .dr-mood { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--text-muted); text-align: right; }
+  .dr-face { display: block; width: 100%; background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.15; white-space: pre; text-align: center; cursor: pointer; padding: 6px 0; min-height: 44px; transition: opacity 0.4s; }
+  .dr-panel.dr-urgent .dr-face { color: var(--danger); }
+  .dr-quote { min-height: 2.6em; text-align: center; font-size: 0.85rem; color: var(--text); margin: 4px 0 10px; }
+  .dr-stats { font-family: var(--font-mono); font-size: 0.78rem; margin-bottom: 12px; white-space: pre; overflow-x: auto; }
+  .dr-badges { min-height: 1.2em; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--danger); margin-bottom: 8px; }
+  .dr-actions { display: flex; gap: 8px; }
+  .dr-actions .btn { flex: 1; padding-left: 6px; padding-right: 6px; }
+  .dr-log { font-size: 0.78rem; color: var(--text-muted); max-height: 220px; overflow-y: auto; border: 1px solid var(--border); padding: 8px 10px; margin-bottom: var(--gap); }
+  .dr-log div { padding: 2px 0; }
+  .dr-log .t { color: var(--accent); margin-right: 6px; }
+  .dr-hint { font-size: 0.74rem; color: var(--text-muted); margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -716,6 +736,39 @@
       </div>
     </section>
 
+    <!-- ══════════════════════════ SCREEN: DROPPY ══════════════════════════ -->
+    <section id="screen-droppy" class="screen" aria-labelledby="droppy-heading">
+      <div class="bracket-label"><span class="b">[</span> <span id="droppy-heading">DROPPY</span> <span class="b">]</span></div>
+      <div class="dr-panel" id="dr-panel">
+        <div class="dr-head">
+          <button class="dr-name" id="dr-name" onclick="droppyStartRename()" aria-label="Droppy's name. Tap to rename">DROPPY</button>
+          <input type="text" id="dr-name-input" class="dr-name-input" maxlength="16" style="display:none" aria-label="New name" onblur="droppySaveName()" onkeydown="droppyRenameKey(event)" />
+          <div class="dr-mood" id="dr-mood" aria-live="polite"></div>
+        </div>
+        <button class="dr-face" id="dr-face" onclick="droppyAffection()" aria-label="Pet Droppy"></button>
+        <div class="dr-quote" id="dr-quote" aria-live="polite"></div>
+        <div class="dr-badges" id="dr-badges"></div>
+        <div class="dr-stats" id="dr-stats" role="img" aria-label=""></div>
+        <div class="dr-actions">
+          <button class="btn btn-secondary btn-sm" onclick="navigateTo('new')">Feed: new drop</button>
+          <button class="btn btn-secondary btn-sm" onclick="droppyAction('play')">Play</button>
+          <button class="btn btn-secondary btn-sm" onclick="droppyAction('rest')">Rest</button>
+        </div>
+        <div class="dr-hint">Droppy eats the drops you save and push. Left alone, it gets hungry, tired and low.</div>
+      </div>
+
+      <div class="field">
+        <label for="dr-whisper">Whisper to Droppy</label>
+        <input type="text" id="dr-whisper" maxlength="144" placeholder="Something for the lake to carry..." oninput="droppyWhisperCount()" />
+        <div class="dr-hint"><span id="dr-whisper-count">144</span> left · Whispers show up for all players without your callsign. The organisers can see who sent them.</div>
+      </div>
+      <button class="btn btn-secondary" id="dr-whisper-send" onclick="droppySendWhisper()">Send whisper</button>
+      <div id="dr-whisper-status" class="status-bar" style="margin-top:var(--gap)"></div>
+
+      <div class="section-heading">Droppy's log</div>
+      <div class="dr-log" id="dr-log"></div>
+    </section>
+
     <!-- ══════════════════════════ SCREEN: OFFGAME / DEVNOTES (hidden) ══════════════════════════ -->
     <section id="screen-devnotes" class="screen" aria-labelledby="devnotes-heading">
       <div class="bracket-label"><span class="b">[</span> OFFGAME — TUTORIAL &amp; DEVNOTES <span class="b">]</span></div>
@@ -794,6 +847,9 @@
     </button>
     <button class="nav-btn" data-screen="lake" onclick="navigateTo('lake')">
       <span class="nav-icon" aria-hidden="true">▤<span class="nav-badge" id="nav-lake-badge" style="display:none"></span></span>Lakes
+    </button>
+    <button class="nav-btn" data-screen="droppy" onclick="navigateTo('droppy')">
+      <span class="nav-icon" aria-hidden="true">◉</span>Droppy
     </button>
   </nav>
 
@@ -925,6 +981,7 @@ function handleLogin() {
 function enterApp(username) {
   state.username = username;
   loadNotes();
+  droppyLoad();
   loadCachedIcMapping();
   syncDeletionReconcile();
   startHeartbeat();
@@ -954,6 +1011,7 @@ function logout() {
     writeDraft();
     try { localStorage.removeItem(STORAGE_KEY_SESSION); } catch (err) {}
     if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+    droppyClose(); dr = null;
     resetFormFields();
     state.username = '';
     state.notes = [];
@@ -997,6 +1055,7 @@ function navigateTo(name) {
   if (name === 'new')  { renderIcBanners(); refreshIcBanners(); fetchStreamsInBackground(); renderStreamSuggestions('field-streams'); }
   if (name === 'dive') { renderDiveStreamFilters(); if (!diveResults.length || Date.now() - diveLoadedAt > 30000) performDive(); }
   if (name === 'lake') { renderLakeList(); }
+  if (name === 'droppy') droppyOpen(); else droppyClose();
   updateDraftDot();
 }
 
@@ -1384,6 +1443,7 @@ async function saveDrop(pushAfter) {
   state.notes.unshift(note);
   if (!saveNotes()) { state.notes.shift(); return; } // form stays filled so nothing is lost
   syncMirror(note);
+  droppyFeed('save', note.id);
   clearNewDropForm();
   updateQueueBadge();
 
@@ -1557,6 +1617,7 @@ async function pushNoteCore(note) {
     if (data.error) { const e = new Error(data.error); e.permanent = true; throw e; } // the server said no: do not retry
     note.pushed = true;
     delete note.pushPending;
+    droppyFeed('push', note.id);
     note.icdatetime = data.icdatetime || note.icdatetime;
     saveNotes();
     syncMirror(note); // keep the mirror's "pushed" flag in sync
@@ -2288,6 +2349,262 @@ async function flushPushQueue() {
 }
 
 /* ================================================================
+   14b. DROPPY (digital pet)
+   Stats fall with real elapsed time, also while the app is closed.
+   Saving and pushing real drops feeds it. Text pools can be replaced
+   from the Sheet (DroppyContent); whispers come from DroppyWhispers.
+   ================================================================ */
+const STORAGE_KEY_DROPPY = 'drops_droppy_v1_';
+const DR_DECAY_PER_HOUR = { food: 4, energy: 3, mood: 3.5 };
+const DR_FACE_OPACITY = { thriving: 1, ok: 0.85, struggling: 0.65, urgent: 0.5 };
+const DR_MOOD_LABELS = { thriving: 'OPTIMAL', ok: 'STABLE', struggling: 'NEEDS ATTENTION', urgent: 'CRITICAL' };
+const DR_EMOTES = { thriving: ['^_^'], ok: ['-_-'], struggling: ['u_u'], urgent: ['x_x'] };
+const DR_EMOTE_MIN_MS = 1500;
+const DR_ACTIONS = { play: { mood: 20, energy: -10, food: -5 }, rest: { energy: 25, food: -5 } };
+const DR_FEED = { save: { food: 18, mood: 4 }, push: { food: 14, mood: 6 } };
+
+let dr = null;               // loaded per callsign in droppyLoad()
+let drWhispers = [];
+let drIdleTimer = null, drBlinkTimer = null, drEmoteLockedUntil = 0, drEmotePending = null, drEmoteSpecific = false;
+let drLastTap = 0;
+
+const DR_POOLS_DEFAULT = {
+  behaviour: ['[name] ripples quietly', '[name] drifts along the edge of the datalake', '[name] splits in two and joins back together', '[name] taps against the glass'],
+  neglect:   ['[name] sinks a little', '[name] goes very still', '[name] looks up at you from the bottom'],
+  quote:     ['the lake keeps everything it is given', 'something is moving under the surface', 'every drop remembers where it fell', 'the water is listening tonight'],
+  affection: ['[name] bobs against your thumb', '[name] wobbles happily', '[name] shimmers for a moment'],
+  feed:      ['a fresh drop dissolves into [name]'],
+  push:      ['the lake takes your drop and [name] drinks the ripple'],
+  play:      ['[name] chases its own ripple'],
+  rest:      ['[name] settles flat and still'],
+  whisperprompt: ['heard anything out there?', 'tell me something'],
+};
+let drPools = JSON.parse(JSON.stringify(DR_POOLS_DEFAULT));
+
+function drClamp(v) { return Math.max(0, Math.min(100, v)); }
+
+function droppyLoad() {
+  dr = { name: 'DROPPY', stats: { food: 80, energy: 80, mood: 80 }, last: Date.now(), log: [], quote: '', fedIds: [] };
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_DROPPY + state.username) || 'null');
+    if (raw && raw.stats) dr = Object.assign(dr, raw);
+  } catch (err) {}
+  droppyDecay();
+  droppyApplyContent(cacheGet('droppy_content') && cacheGet('droppy_content').data);
+}
+function droppyPersist() {
+  try { localStorage.setItem(STORAGE_KEY_DROPPY + state.username, JSON.stringify(dr)); } catch (err) {}
+}
+function droppyDecay() {
+  if (!dr) return;
+  const now = Date.now();
+  const hours = (now - dr.last) / 3600000;
+  if (hours > 0) Object.keys(DR_DECAY_PER_HOUR).forEach(k => { dr.stats[k] = drClamp(dr.stats[k] - DR_DECAY_PER_HOUR[k] * hours); });
+  dr.last = now;
+  droppyPersist();
+}
+function droppyTier() {
+  const low = Math.min(dr.stats.food, dr.stats.energy, dr.stats.mood);
+  return low >= 70 ? 'thriving' : low >= 40 ? 'ok' : low >= 15 ? 'struggling' : 'urgent';
+}
+function droppyApplyContent(c) {
+  if (!c || typeof c !== 'object') return;
+  const content = c.content || {};
+  Object.keys(DR_POOLS_DEFAULT).forEach(k => {
+    if (Array.isArray(content[k]) && content[k].length) drPools[k] = content[k];
+  });
+  if (Array.isArray(c.whispers)) drWhispers = c.whispers;
+}
+async function droppyFetchContent() {
+  try {
+    const data = await apiGet('droppyContent');
+    if (data && !data.error) { cacheSet('droppy_content', data); droppyApplyContent(data); }
+  } catch (err) { /* offline: the saved copy and the built-in lines stay */ }
+}
+function droppyPick(poolName) {
+  const pool = drPools[poolName] && drPools[poolName].length ? drPools[poolName] : DR_POOLS_DEFAULT[poolName];
+  const item = pool[Math.floor(Math.random() * pool.length)];
+  const raw = typeof item === 'string' ? item : (item.text || '');
+  return { text: raw.replace(/\[name\]/gi, dr.name), emoticon: typeof item === 'string' ? null : (item.emoticon || null) };
+}
+
+/* ── Face and emoticon ── */
+function droppyEmoteFor(tier) { const p = DR_EMOTES[tier]; return p[Math.floor(Math.random() * p.length)]; }
+function droppyDrawFace(emote) {
+  const face = document.getElementById('dr-face');
+  if (!face) return;
+  const e = emote || (face.dataset.emote || droppyEmoteFor(droppyTier()));
+  face.dataset.emote = e;
+  face.textContent = '    .\n   / \\\n  /   \\\n | ' + e + ' |\n  \\___/';
+}
+function droppyApplyEmote(emoticon) {
+  drEmoteSpecific = !!emoticon;
+  droppyDrawFace(emoticon || droppyEmoteFor(droppyTier()));
+  drEmoteLockedUntil = Date.now() + DR_EMOTE_MIN_MS;
+}
+function droppySetEmote(emoticon) {
+  clearTimeout(drEmotePending);
+  const wait = drEmoteLockedUntil - Date.now();
+  if (wait <= 0) droppyApplyEmote(emoticon);
+  else drEmotePending = setTimeout(() => droppyApplyEmote(emoticon), wait);
+}
+
+/* ── Rendering ── */
+function drBar(pct) { const f = Math.round(pct / 5); return '[' + '|'.repeat(f) + '.'.repeat(20 - f) + ']'; }
+function droppyRender() {
+  if (!dr) return;
+  const tier = droppyTier();
+  document.getElementById('dr-name').textContent = dr.name;
+  document.getElementById('dr-mood').textContent = DR_MOOD_LABELS[tier];
+  const panel = document.getElementById('dr-panel');
+  panel.classList.toggle('dr-urgent', tier === 'urgent');
+  const face = document.getElementById('dr-face');
+  face.style.opacity = DR_FACE_OPACITY[tier];
+  face.setAttribute('aria-label', 'Pet ' + dr.name + '. Mood: ' + DR_MOOD_LABELS[tier].toLowerCase());
+  if (!face.dataset.emote || (!drEmoteSpecific && face.dataset.tier !== tier)) droppyDrawFace(droppyEmoteFor(tier));
+  else if (!drEmoteSpecific) droppyDrawFace(face.dataset.emote);
+  face.dataset.tier = tier;
+  document.getElementById('dr-quote').textContent = dr.quote ? '"' + dr.quote + '"' : '';
+  const defs = [['FOOD   ', 'food'], ['ENERGY ', 'energy'], ['MOOD   ', 'mood']];
+  const stats = document.getElementById('dr-stats');
+  stats.textContent = defs.map(([l, k]) => l + ' ' + drBar(dr.stats[k]) + ' ' + String(Math.round(dr.stats[k])).padStart(3, ' ') + '%').join('\n');
+  stats.setAttribute('aria-label', defs.map(([l, k]) => l.trim().toLowerCase() + ' ' + Math.round(dr.stats[k]) + ' percent').join(', '));
+  const low = defs.filter(([, k]) => dr.stats[k] < 30).map(([, k]) => ({ food: 'hungry', energy: 'tired', mood: 'low' }[k]));
+  document.getElementById('dr-badges').textContent = low.join(' · ');
+  document.getElementById('dr-log').innerHTML = dr.log.map(e =>
+    '<div><span class="t">' + escapeHtml(formatClock(e.t)) + '</span>' + escapeHtml(e.text) + '</div>').join('');
+}
+function droppyLog(text) {
+  dr.log.unshift({ t: Date.now(), text });
+  if (dr.log.length > 40) dr.log.length = 40;
+}
+function droppySay(line, quoted) {
+  dr.quote = line.text;
+  droppyLog(quoted ? '"' + line.text + '"' : line.text);
+  droppyPersist();
+  droppyRender();
+  droppySetEmote(line.emoticon);
+}
+
+/* ── Interaction ── */
+function droppyAffection() {
+  const now = Date.now();
+  if (now - drLastTap < 900) return;
+  drLastTap = now;
+  droppyDecay();
+  droppySay(droppyPick('affection'), true);
+  droppyRestartIdle();
+}
+function droppyAction(kind) {
+  const fx = DR_ACTIONS[kind];
+  droppyDecay();
+  Object.keys(fx).forEach(k => { dr.stats[k] = drClamp(dr.stats[k] + fx[k]); });
+  droppySay(droppyPick(kind), false);
+  droppyRestartIdle();
+}
+/** Called when a real drop is saved or pushed. Each drop feeds Droppy once per kind. */
+function droppyFeed(kind, noteId) {
+  if (!dr) return;
+  const tag = kind + ':' + noteId;
+  if (dr.fedIds.includes(tag)) return;
+  dr.fedIds.push(tag);
+  if (dr.fedIds.length > 300) dr.fedIds.splice(0, dr.fedIds.length - 300);
+  droppyDecay();
+  const fx = DR_FEED[kind];
+  Object.keys(fx).forEach(k => { dr.stats[k] = drClamp(dr.stats[k] + fx[k]); });
+  const line = droppyPick(kind === 'push' ? 'push' : 'feed');
+  dr.quote = line.text;
+  droppyLog(line.text);
+  droppyPersist();
+  if (document.getElementById('screen-droppy').classList.contains('active')) { droppyRender(); droppySetEmote(line.emoticon); }
+}
+
+/* ── Rename ── */
+function droppyStartRename() {
+  const input = document.getElementById('dr-name-input');
+  document.getElementById('dr-name').style.display = 'none';
+  input.style.display = ''; input.value = dr.name; input.focus(); input.select();
+}
+function droppySaveName() {
+  const input = document.getElementById('dr-name-input');
+  if (input.style.display === 'none') return;
+  const val = input.value.trim().toUpperCase();
+  if (val) dr.name = val.slice(0, 16);
+  input.style.display = 'none';
+  const btn = document.getElementById('dr-name');
+  btn.style.display = ''; btn.textContent = dr.name;
+  droppyPersist();
+  btn.focus();
+}
+function droppyRenameKey(ev) {
+  if (ev.key === 'Enter') { ev.preventDefault(); droppySaveName(); }
+  else if (ev.key === 'Escape') { ev.preventDefault(); document.getElementById('dr-name-input').value = dr.name; droppySaveName(); }
+}
+
+/* ── Whispers ── */
+function droppyWhisperCount() {
+  document.getElementById('dr-whisper-count').textContent = 144 - document.getElementById('dr-whisper').value.length;
+}
+async function droppySendWhisper() {
+  const input = document.getElementById('dr-whisper');
+  const btn = document.getElementById('dr-whisper-send');
+  const text = input.value.trim().slice(0, 144);
+  if (!text) return;
+  btn.disabled = true;
+  try {
+    const data = await apiPost('droppyWhisper', { author: state.username, text, name: dr.name });
+    if (data.error) { showStatus('dr-whisper-status', 'error', data.error); }
+    else {
+      input.value = ''; droppyWhisperCount();
+      showStatus('dr-whisper-status', 'success', 'Whisper sent. Other players may hear it from their Droppy.');
+      droppyLog('You whisper something to ' + dr.name + '. It carries it into the lake.');
+      droppyPersist(); droppyRender();
+    }
+  } catch (err) {
+    showStatus('dr-whisper-status', 'error', 'No signal. Your text is still in the field, try again later.');
+  } finally { btn.disabled = false; }
+}
+
+/* ── Idle life while the tab is open ── */
+function droppyIdleTick() {
+  droppyDecay();
+  const tier = droppyTier();
+  const roll = Math.random();
+  if (roll < 0.3) droppySay(droppyPick(tier === 'urgent' || tier === 'struggling' ? 'neglect' : 'behaviour'), false);
+  else if (roll < 0.45) droppySay(droppyPick('quote'), true);
+  else if (roll < 0.55 && drWhispers.length) {
+    const w = drWhispers[Math.floor(Math.random() * drWhispers.length)];
+    const text = typeof w === 'string' ? w : w.text;
+    const from = (typeof w === 'object' && w.name) ? ' from ' + w.name : '';
+    droppyLog('Whisper' + from + ': "' + text + '"');
+    dr.quote = text; droppyPersist(); droppyRender(); droppySetEmote(null);
+  } else if (roll < 0.65) droppySay(droppyPick('whisperprompt'), true);
+  else droppyRender();
+}
+function droppyRestartIdle() { clearInterval(drIdleTimer); drIdleTimer = setInterval(droppyIdleTick, 20000); }
+function droppyBlink() {
+  if (drEmoteSpecific) return;
+  const face = document.getElementById('dr-face');
+  if (!face) return;
+  const current = face.dataset.emote;
+  droppyDrawFace('-_-');
+  setTimeout(() => { if (!drEmoteSpecific) droppyDrawFace(current); }, 220);
+}
+function droppyOpen() {
+  if (!dr) return;
+  droppyDecay();
+  droppyRender();
+  if (!dr.log.length) { droppyLog(dr.name + ' wakes up in the datalake.'); droppyPersist(); droppyRender(); }
+  droppyFetchContent();
+  droppyRestartIdle();
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    clearInterval(drBlinkTimer);
+    drBlinkTimer = setInterval(droppyBlink, 4500);
+  }
+}
+function droppyClose() { clearInterval(drIdleTimer); clearInterval(drBlinkTimer); drIdleTimer = drBlinkTimer = null; }
+
+/* ================================================================
    15. BOOT
    ================================================================ */
 (function boot() {
@@ -2309,7 +2626,7 @@ async function flushPushQueue() {
   // Save the draft the moment the page is hidden, and retry queued pushes when the phone is back.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') writeDraft();
-    else flushPushQueue();
+    else { flushPushQueue(); if (dr) { droppyDecay(); if (document.getElementById('screen-droppy').classList.contains('active')) droppyRender(); } }
   });
   window.addEventListener('pagehide', writeDraft);
   window.addEventListener('online', flushPushQueue);

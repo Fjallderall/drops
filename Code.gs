@@ -101,6 +101,17 @@ SEARCH_LOG: {
     name: 'Sessions',
     columns: ['author', 'lastSeen', 'source'],
   },
+  DROPPY_CONTENT: {
+    name: 'DroppyContent',
+    // type: behaviour | neglect | quote | affection | feed | push | play | rest | whisperprompt
+    // text may contain [name] (replaced by Droppy's name); emoticon is optional (e.g. ^_^)
+    columns: ['type', 'text', 'emoticon'],
+  },
+  DROPPY_WHISPERS: {
+    name: 'DroppyWhispers',
+    // author is stored for the organisers only and is never sent to players. Set hidden to yes to remove a whisper.
+    columns: ['timestamp', 'author', 'text', 'name', 'hidden'],
+  },
   PRIVATE_MIRROR: {
     name: 'PrivateMirror',
     columns: ['id', 'author', 'datetime', 'icdatetime', 'title', 'content', 'streams', 'template', 'pushed', 'source', 'lastSynced', 'deletedAt', 'hidden'],
@@ -150,6 +161,9 @@ function doGet(e) {
         break;
       case 'onlineUsers':
         result = handleOnlineUsers_(e.parameter);
+        break;
+      case 'droppyContent':
+        result = handleDroppyContent_();
         break;
       case 'onlineCount':
         result = handleOnlineCount_(e.parameter);
@@ -205,6 +219,9 @@ function doPost(e) {
       case 'dismissMirrorEntry':
         result = handleDismissMirrorEntry_(body);
         break;  
+      case 'droppyWhisper':
+        result = handleDroppyWhisper_(body);
+        break;
       case 'setIgnoredSources':
         result = handleSetIgnoredSources_(body);
         break;
@@ -868,4 +885,45 @@ const realSearches = searches.filter(s => String(s.ignored).toLowerCase() !== 'y
       driveUrl: getSetting_('driveUrl', ''),
     },
   };
+}
+
+
+// ----------------------------------------------------------------
+// DROPPY (digital pet) — shared text pools and player whispers
+// ----------------------------------------------------------------
+
+/** Public: text pools from DroppyContent plus the latest visible whispers (text and pet name only). */
+function handleDroppyContent_() {
+  const content = {};
+  readSheetAsObjects_(SHEETS.DROPPY_CONTENT).forEach(r => {
+    const type = String(r.type || '').trim().toLowerCase();
+    const text = String(r.text || '').trim();
+    if (!type || !text) return;
+    (content[type] = content[type] || []).push({ text: text, emoticon: String(r.emoticon || '').trim() });
+  });
+  const whispers = readSheetAsObjects_(SHEETS.DROPPY_WHISPERS)
+    .filter(r => String(r.hidden).toLowerCase() !== 'yes' && String(r.text || '').trim())
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+    .slice(0, 40)
+    .map(r => ({ text: String(r.text), name: String(r.name || '') }));
+  return { content: content, whispers: whispers };
+}
+
+/** Stores a whisper (max 144 characters, one per author per 30 seconds). */
+function handleDroppyWhisper_(body) {
+  const text = String(body.text || '').trim().slice(0, 144);
+  const author = String(body.author || '').trim().slice(0, 60);
+  if (!text) return { error: 'Empty whisper.' };
+  if (!author) return { error: 'Missing author.' };
+  const rows = readSheetAsObjects_(SHEETS.DROPPY_WHISPERS);
+  const now = Date.now();
+  for (let i = rows.length - 1; i >= 0 && i >= rows.length - 50; i--) {
+    if (rows[i].author === author && now - new Date(rows[i].timestamp).getTime() < 30000) {
+      return { error: 'Wait a moment before whispering again.' };
+    }
+  }
+  getSheet_(SHEETS.DROPPY_WHISPERS).appendRow(sanitizeRow_([
+    new Date().toISOString(), author, text, String(body.name || '').slice(0, 16), '',
+  ]));
+  return { ok: true };
 }
