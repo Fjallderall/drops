@@ -1,0 +1,16 @@
+{
+  "name": "Drops",
+  "short_name": "Drops",
+  "description": "Field notes and datalake for Frontier LARP",
+  "start_url": "./drops.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a1416",
+  "theme_color": "#0a1416",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
