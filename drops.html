@@ -33,7 +33,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="theme-color" content="#0a1416" />
 <meta name="robots" content="noindex, nofollow" />
@@ -56,7 +56,7 @@
     --accent-dim:   #1a3a52;
     --accent-muted: #0f2a3d;
     --text:         #d7f0f2;
-    --text-muted:   #5f8890;
+    --text-muted:   #7aa3ab;
     --danger:       #ff6b6b;
     --success:      #4ce0a0;
     --warning:      #ffb454;
@@ -79,7 +79,7 @@
     --accent-dim:   #cfe3f7;
     --accent-muted: #dbeaf9;
     --text:         #0d2326;
-    --text-muted:   #547077;
+    --text-muted:   #4a656c;
     --danger:       #c0392b;
     --success:      #1f8a5f;
     --warning:      #b8791f;
@@ -207,7 +207,7 @@
   }
   .btn:active { opacity: 0.7; }
   .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .btn-primary   { background: var(--accent); color: #04141c; width: 100%; }
+  .btn-primary   { background: var(--accent); color: var(--on-accent, #04141c); width: 100%; }
   .btn-secondary { background: var(--surface); color: var(--accent); border-color: var(--border); width: 100%; }
   .btn-danger    { background: var(--danger); color: #200; width: 100%; }
   .btn-ghost     { background: none; color: var(--accent); padding: 8px 12px; text-transform: none; letter-spacing: 0; }
@@ -422,6 +422,75 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+
+  /* ── Added: icon button, badges, offline notes ── */
+  .icon-btn {
+    width: 44px; height: 44px; background: none; border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--accent); font-size: 1.25rem; line-height: 1; cursor: pointer; font-family: var(--font-ui);
+  }
+  .icon-btn:disabled { opacity: 0.5; }
+  .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .nav-icon { position: relative; }
+  .nav-badge {
+    position: absolute; top: -5px; right: -12px; min-width: 16px; height: 16px; padding: 0 4px;
+    border-radius: 8px; background: var(--warning); color: #200; font-size: 0.62rem; font-weight: 700;
+    align-items: center; justify-content: center; letter-spacing: 0;
+  }
+  .nav-btn.has-draft .nav-icon::after {
+    content: ''; position: absolute; top: -2px; right: -7px; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--warning);
+  }
+  .cache-note { font-size: 0.7rem; color: var(--text-muted); padding: 6px 0 0; }
+  .drop-pushed-badge.queued { background: rgba(255,180,84,0.12); color: var(--warning); border-color: var(--warning); }
+  .lake-restore { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .lake-restore p { margin-bottom: 10px; line-height: 1.5; }
+  .dive-more { margin: 4px 0 var(--gap); }
+  .device-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+  }
+
+  /* ── Added: new-drop form ── */
+  .form-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .form-head .bracket-label { flex: 1; margin-bottom: 0; }
+  .form-hint { font-size: 0.78rem; line-height: 1.5; color: var(--text-muted); margin-bottom: var(--gap); }
+  .swatch-row { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
+  .swatch {
+    width: 44px; height: 44px; background: none; border: none; padding: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .swatch-dot {
+    width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent;
+    box-shadow: 0 0 0 2px transparent; transition: box-shadow 0.15s;
+  }
+  .swatch[aria-checked="true"] .swatch-dot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+  /* A red accent would make the primary button look like the delete button: keep delete visibly different. */
+  body[data-accent="red"] .btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+  .stream-input {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .stream-input:focus-within { border-color: var(--accent); }
+  .stream-input-chips { display: contents; }
+  .stream-input input {
+    flex: 1; min-width: 140px; border: none; background: transparent; padding: 8px 6px; min-height: 40px;
+  }
+  .stream-chip.removable {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; font-size: 0.8rem;
+    cursor: pointer; font-family: var(--font-ui); min-height: 36px;
+  }
+  .stream-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .stream-suggest:empty { display: none; }
+  .stream-suggest .stream-chip { padding: 8px 10px; font-size: 0.78rem; min-height: 36px; }
+  #screen-new { padding-bottom: 0; }
+  .action-bar {
+    position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    margin: var(--gap) calc(-1 * var(--gap)) 0; padding: 10px var(--gap);
+    background: var(--surface); border-top: 1px solid var(--border);
+  }
+  .action-bar .btn { padding-left: 10px; padding-right: 10px; }
+
   @media (min-width: 480px) {
     #screen-login { max-width: 400px; margin: 0 auto; }
   }
@@ -453,12 +522,7 @@
     <div id="topbar-title">Drops</div>
     <div id="topbar-right">
       <span id="topbar-user"></span>
-      <button class="btn btn-secondary btn-sm" id="refresh-btn" onclick="refreshCurrentScreen()" aria-label="Refresh">⟳ Refresh</button>
-      <label class="theme-switch" aria-label="Toggle light mode">
-        <input type="checkbox" id="theme-toggle" aria-label="Light mode" />
-        <span class="theme-switch-track"></span>
-        <span class="theme-switch-label" id="theme-label">Light</span>
-      </label>
+      <button class="icon-btn" id="refresh-btn" onclick="refreshCurrentScreen()" aria-label="Refresh" title="Refresh">⟳</button>
     </div>
   </header>
 
@@ -488,22 +552,35 @@
 
     <!-- ══════════════════════════ SCREEN: HOME ══════════════════════════ -->
     <section id="screen-home" class="screen" aria-labelledby="home-heading">
-      <div id="ic-date-banner" class="ic-date-banner">Date: —</div>
+      <div id="ic-date-banner" class="ic-date-banner">In-game date: —</div>
 
       <div class="bracket-label"><span class="b">[</span> UPLINK <span class="b">]</span></div>
       <div id="uplink-container"><!-- populated by renderUplinks() --></div>
 
       <div class="bracket-label" style="margin-top:20px"><span class="b">[</span> RIPPLE FEED — LAST HOUR <span class="b">]</span></div>
       <div id="ripple-container"><!-- populated by renderRippleFeed() --></div>
+
+      <div class="bracket-label" style="margin-top:28px"><span class="b">[</span> DISPLAY <span class="b">]</span></div>
+      <div class="swatch-row" id="swatch-row" role="radiogroup" aria-label="Colour theme"></div>
+      <div class="device-row">
+        <label class="theme-switch" aria-label="Toggle light mode">
+          <input type="checkbox" id="theme-toggle" aria-label="Light mode" />
+          <span class="theme-switch-track"></span>
+          <span class="theme-switch-label" id="theme-label">Light</span>
+        </label>
+        <button class="btn btn-secondary btn-sm" onclick="logout()">Log out</button>
+      </div>
     </section>
 
     <!-- ══════════════════════════ SCREEN: NEW DROP ══════════════════════════ -->
     <section id="screen-new" class="screen" aria-labelledby="new-heading">
-      <div class="bracket-label"><span class="b">[</span> NEW DROP <span class="b">]</span></div>
-      <div id="ic-date-banner-new" class="ic-date-banner">Date: —</div>
+      <div class="form-head">
+        <div class="bracket-label"><span class="b">[</span> NEW DROP <span class="b">]</span></div>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="confirmClearForm()">Clear</button>
+      </div>
+      <div id="ic-date-banner-new" class="ic-date-banner">In-game date: —</div>
 
-      <div class="section-heading">Template (optional)</div>
-      <div class="template-grid" id="template-grid"></div>
+      <p class="form-hint">Ideas: who or what you saw, and where and when · something you heard secondhand · notes on a document or object you found.</p>
 
       <div class="field">
         <label for="field-title">Title</label>
@@ -515,10 +592,15 @@
       </div>
       <div class="field">
         <div class="field-label-row">
-          <label for="field-streams">Streams (comma-separated tags)</label>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="openStreamTagPicker('field-streams')">Choose existing</button>
+          <label for="field-streams-entry">Streams</label>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="openStreamTagPicker('field-streams')">Browse all</button>
         </div>
-        <input type="text" id="field-streams" placeholder="e.g. corruption, docks, night-shift" />
+        <div class="stream-input">
+          <span class="stream-input-chips" id="field-streams-chips"></span>
+          <input type="text" id="field-streams-entry" placeholder="Type a stream, then comma" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="done" />
+        </div>
+        <input type="hidden" id="field-streams" />
+        <div class="stream-suggest" id="field-streams-suggest"></div>
       </div>
 
       <div class="field">
@@ -526,7 +608,7 @@
         <div class="photo-area">
           <div id="photo-frame" class="photo-frame">
             <img id="photo-preview" class="photo-preview" alt="Attached photo preview" />
-            <button class="photo-remove-btn" id="photo-clear-btn" onclick="clearPhoto()" aria-label="Remove photo">✕</button>
+            <button class="photo-remove-btn" id="photo-clear-btn" onclick="removePhoto()" aria-label="Remove photo">✕</button>
           </div>
           <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none" />
           <div class="photo-btn-row">
@@ -537,19 +619,18 @@
 
       <div id="new-status" class="status-bar"></div>
 
-      <div class="action-row">
+      <div class="action-bar">
         <button class="btn btn-primary" onclick="saveDrop(true)">Save &amp; push</button>
         <button class="btn btn-secondary" onclick="saveDrop(false)">Save drop</button>
-        <button class="btn btn-secondary" onclick="clearNewDropForm()">Clear form</button>
       </div>
     </section>
 
     <!-- ══════════════════════════ SCREEN: DIVE (search) ══════════════════════════ -->
     <section id="screen-dive" class="screen" aria-labelledby="dive-heading">
-      <div class="bracket-label"><span class="b">[</span> DIVE — SEARCH THE DATALAKE <span class="b">]</span></div>
+      <div class="bracket-label"><span class="b">[</span> DIVE — THE DATALAKE <span class="b">]</span></div>
 
       <div class="field">
-        <label for="dive-query">Search term</label>
+        <label for="dive-query">Search (optional)</label>
         <input type="text" id="dive-query" placeholder="Search titles, content, streams..." />
       </div>
       <div class="field">
@@ -560,8 +641,8 @@
       <button class="btn btn-primary" onclick="performDive()">Dive</button>
 
       <div id="dive-status" class="status-bar" style="margin-top:var(--gap)"></div>
-      <div class="section-heading">Results</div>
-      <div id="dive-results"><div class="empty-state"><div class="empty-state-mark">≈ ≈ ≈</div>Enter a term or pick a stream, then dive.</div></div>
+      <div class="section-heading" id="dive-results-heading">All drops</div>
+      <div id="dive-results"><div class="empty-state"><div class="empty-state-mark">≈ ≈ ≈</div>Loading the datalake...</div></div>
     </section>
 
     <!-- ══════════════════════════ SCREEN: DATALAKE (my drops) ══════════════════════════ -->
@@ -578,6 +659,10 @@
         <button class="btn btn-ghost btn-sm" onclick="exportCSV()">Export all drops (backup CSV)</button>
       </div>
       <div id="lake-list"></div>
+      <div class="lake-restore">
+        <p class="sub">Not seeing drops you pushed earlier, on another phone, browser or address?</p>
+        <button class="btn btn-secondary btn-sm" id="restore-btn" onclick="restorePushedDrops()">Restore my pushed drops</button>
+      </div>
     </section>
 
     <!-- ══════════════════════════ SCREEN: DROP DETAIL / EDIT ══════════════════════════ -->
@@ -594,10 +679,15 @@
       </div>
       <div class="field">
         <div class="field-label-row">
-          <label for="detail-streams">Streams</label>
-          <button class="btn btn-ghost btn-sm" type="button" onclick="openStreamTagPicker('detail-streams')">Choose existing</button>
+          <label for="detail-streams-entry">Streams</label>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="openStreamTagPicker('detail-streams')">Browse all</button>
         </div>
-        <input type="text" id="detail-streams" />
+        <div class="stream-input">
+          <span class="stream-input-chips" id="detail-streams-chips"></span>
+          <input type="text" id="detail-streams-entry" placeholder="Type a stream, then comma" autocomplete="off" autocapitalize="none" autocorrect="off" enterkeyhint="done" />
+        </div>
+        <input type="hidden" id="detail-streams" />
+        <div class="stream-suggest" id="detail-streams-suggest"></div>
       </div>
       <div class="field">
         <div id="detail-photo-frame" class="photo-frame">
@@ -628,7 +718,7 @@
       <div class="help-section">
         <h2>What is Drops?</h2>
         <p>Drops lets you jot down field notes ("drops"), tag them with streams
-        (topics), and release them to a shared datalake so other participants and
+        (topics), and push them to a shared datalake so other participants and
         the crew can find them again. You can also dive (search) the datalake by
         keyword or stream.</p>
       </div>
@@ -636,11 +726,13 @@
       <div class="help-section">
         <h2>Basic tutorial</h2>
         <p><strong>1. New drop:</strong> tap "New" in the bottom nav, fill in a
-        title, content, and optional streams (comma-separated), optionally attach
-        a photo, then "Save drop".</p>
-        <p><strong>2. Release it:</strong> open the drop from "Lake", tap
-        "Release to datalake". This sends it to the shared Sheet — everyone diving
-        afterward can find it.</p>
+        title, content, and optional streams (type one and press comma), optionally
+        attach a photo, then "Save &amp; push" or "Save drop". A half-written drop is
+        kept on this device until you save or clear it.</p>
+        <p><strong>2. Push it:</strong> "Save &amp; push" sends it straight away. A
+        drop you only saved can be pushed from "Lakes". This sends it to the shared
+        Sheet — everyone diving afterward can find it. Without signal the drop is
+        queued and pushed automatically once you are back online.</p>
         <p><strong>3. Dive:</strong> tap "Dive" in the bottom nav, type a search
         term and/or tap streams to filter, then "Dive".</p>
         <p><strong>4. Home:</strong> shows crew broadcasts ("Uplink") and the last
@@ -651,7 +743,7 @@
         <h2>Developer notes</h2>
         <p>This is a single HTML file — no build step. All local data lives in
         <code>localStorage</code>; nothing leaves the device until you tap
-        "Release to datalake" or "Dive" / view Home (which fetch from the shared
+        "Push" or "Dive" / view Home (which fetch from the shared
         backend).</p>
         <p>Backend: a Google Apps Script Web App (see <code>Code.gs</code>) backed
         by a Google Sheet. It exposes a small JSON API — <code>doGet</code> for
@@ -689,7 +781,7 @@
       <span class="nav-icon" aria-hidden="true">≈</span>Dive
     </button>
     <button class="nav-btn" data-screen="lake" onclick="navigateTo('lake')">
-      <span class="nav-icon" aria-hidden="true">▤</span>Lakes
+      <span class="nav-icon" aria-hidden="true">▤<span class="nav-badge" id="nav-lake-badge" style="display:none"></span></span>Lakes
     </button>
   </nav>
 
@@ -740,6 +832,10 @@ const EVENT_NAME       = 'Frontier';  // Cosmetic only, shown nowhere critical y
 const STORAGE_KEY_NOTES = 'drops_notes_v1';
 const STORAGE_KEY_USER  = 'drops_username_v1';
 const STORAGE_KEY_THEME = 'drops_theme_v1';
+const STORAGE_KEY_SESSION = 'drops_session_v1';
+const STORAGE_KEY_DRAFT   = 'drops_draft_v1_';   // + callsign
+const CACHE_PREFIX        = 'drops_cache_v1_';
+const STORAGE_KEY_ACCENT  = 'drops_accent_v1';
 
 let state = {
   username: '',
@@ -748,7 +844,6 @@ let state = {
 };
 
 let currentDropId = null;
-let selectedTemplateIndex = null;
 let pendingPhotoDataUrl = null;
 let photoReadyPromise = null;
 let diveSelectedStreams = new Set();
@@ -757,6 +852,7 @@ function loadNotes() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_NOTES);
     state.notes = raw ? JSON.parse(raw) : [];
+    state.freshStorage = raw === null; // nothing was ever stored here: a new phone, browser or address
   } catch (err) {
     state.notes = [];
   }
@@ -767,6 +863,7 @@ function loadNotes() {
 function saveNotes() {
   try {
     localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(state.notes));
+    state.freshStorage = false;
     return true;
   } catch (err) {
     showToast('Could not save on this device — storage is full. Push or export your drops, then delete some (photos take the most space).');
@@ -806,9 +903,17 @@ function handleLogin() {
     return;
   }
 
-  state.username = username;
   rememberUsername(username);
+  try { localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify({ u: username, p: SHARED_PASSWORD })); } catch (err) {}
+  enterApp(username);
+}
+
+/** Everything that happens once a callsign is accepted — used by the login
+    button and by the automatic re-entry on reload. */
+function enterApp(username) {
+  state.username = username;
   loadNotes();
+  loadCachedIcMapping();
   syncDeletionReconcile();
   startHeartbeat();
 
@@ -816,8 +921,36 @@ function handleLogin() {
   document.getElementById('bottom-nav').style.display = 'flex';
   document.getElementById('topbar-user').textContent = username;
 
+  restoreDraft();
+  updateQueueBadge();
   loadIcMapping();
   navigateTo('home');
+  flushPushQueue();
+}
+
+/** A reload keeps you signed in, as long as the access code has not changed. */
+function readSession() {
+  try {
+    const sess = JSON.parse(localStorage.getItem(STORAGE_KEY_SESSION) || 'null');
+    if (sess && sess.u && sess.p === SHARED_PASSWORD) return sess.u;
+  } catch (err) {}
+  return null;
+}
+
+function logout() {
+  showConfirm('Log out ' + state.username + '? Drops saved on this device stay here.', () => {
+    writeDraft();
+    try { localStorage.removeItem(STORAGE_KEY_SESSION); } catch (err) {}
+    if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+    resetFormFields();
+    state.username = '';
+    state.notes = [];
+    document.getElementById('topbar').style.display = 'none';
+    document.getElementById('bottom-nav').style.display = 'none';
+    document.getElementById('login-password').value = '';
+    showStatus('login-status', '', '');
+    showScreen('login');
+  }, { confirmLabel: 'Log out', confirmClass: 'btn-primary' });
 }
 
 /* Rapid-tap detector on the login mark: 5 taps within 2s opens Devnotes. */
@@ -846,20 +979,24 @@ function navigateTo(name) {
   showScreen(name);
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
 
-  if (name === 'home') { renderUplinks(); renderRippleFeed(); refreshIcBanners(); }
-  if (name === 'new')  { renderTemplateGrid(); refreshIcBanners(); }
-  if (name === 'dive') { renderDiveStreamFilters(); }
+  document.getElementById('refresh-btn').style.display = (name === 'home' || name === 'dive') ? '' : 'none';
+
+  if (name === 'home') { renderUplinks(); renderRippleFeed(); renderIcBanners(); refreshIcBanners(); }
+  if (name === 'new')  { renderIcBanners(); refreshIcBanners(); fetchStreamsInBackground(); renderStreamSuggestions('field-streams'); }
+  if (name === 'dive') { renderDiveStreamFilters(); if (!diveResults.length || Date.now() - diveLoadedAt > 30000) performDive(); }
   if (name === 'lake') { renderLakeList(); }
+  updateDraftDot();
 }
 
 async function refreshCurrentScreen() {
   const btn = document.getElementById('refresh-btn');
   btn.disabled = true;
   const originalLabel = btn.textContent;
-  btn.textContent = '⟳ ...';
+  btn.textContent = '…';
 
   try {
     syncDeletionReconcile();
+    flushPushQueue();
     const activeNav = document.querySelector('.nav-btn.active');
     const screen = activeNav ? activeNav.dataset.screen : 'home';
 
@@ -867,7 +1004,7 @@ async function refreshCurrentScreen() {
     if (screen === 'new')  { await refreshIcBanners(); }
     if (screen === 'dive') {
       renderDiveStreamFilters();
-      if (document.getElementById('dive-query').value.trim() || diveSelectedStreams.size) await performDive();
+      await performDive();
     }
     if (screen === 'lake') { renderLakeList(); }
   } finally {
@@ -932,49 +1069,88 @@ function escapeHtml(str) {
 /* ================================================================
    6. HOME — UPLINK + RIPPLE FEED
    ================================================================ */
+/* ── Local cache: the last good answer from the backend, shown when there is no signal ── */
+function cacheSet(key, data) {
+  try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ t: Date.now(), data })); } catch (err) {}
+}
+function cacheGet(key) {
+  try { const raw = localStorage.getItem(CACHE_PREFIX + key); return raw ? JSON.parse(raw) : null; } catch (err) { return null; }
+}
+function formatClock(ms) {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+function isOfflineError(err) {
+  return !navigator.onLine || err instanceof TypeError;
+}
+function feedErrorHtml(label, retryFn, err) {
+  const msg = isOfflineError(err) ? 'No signal.' : 'The datalake did not answer.';
+  return `<div class="empty-state" style="padding:16px 0">${msg} ${escapeHtml(label)} will show here once it can be loaded.<br><button class="btn btn-ghost btn-sm" onclick="${retryFn}()">Try again</button></div>`;
+}
+function cacheNoteHtml(ts) {
+  return `<div class="cache-note">Showing saved copy · last updated ${escapeHtml(formatClock(ts))}</div>`;
+}
+
+function drawUplinks(container, items, staleTs) {
+  const note = staleTs ? cacheNoteHtml(staleTs) : '';
+  if (!items.length) {
+    container.innerHTML = '<div class="empty-state" style="padding:16px 0">No active broadcasts.</div>' + note;
+    return;
+  }
+  container.innerHTML = items.map(u => `
+    <div class="uplink-box">
+      <div class="uplink-label">Current Waves</div>
+      <div class="uplink-msg">${escapeHtml(u.message)}</div>
+      <div class="uplink-time">${escapeHtml(formatTime(u.timestamp))}</div>
+    </div>
+  `).join('') + note;
+}
+
 async function renderUplinks() {
   const container = document.getElementById('uplink-container');
-  container.innerHTML = '<div class="empty-state" style="padding:16px 0">Checking uplink...</div>';
+  const cached = cacheGet('uplinks');
+  if (cached) drawUplinks(container, cached.data.results || [], null);
+  else container.innerHTML = '<div class="empty-state" style="padding:16px 0">Checking uplink...</div>';
   try {
     const data = await apiGet('uplinks', {});
-    const items = data.results || [];
-    if (!items.length) {
-      container.innerHTML = '<div class="empty-state" style="padding:16px 0">No active broadcasts.</div>';
-      return;
-    }
-    container.innerHTML = items.map(u => `
-      <div class="uplink-box">
-        <div class="uplink-label">Current Waves</div>
-        <div class="uplink-msg">${escapeHtml(u.message)}</div>
-        <div class="uplink-time">${escapeHtml(formatTime(u.timestamp))}</div>
-      </div>
-    `).join('');
+    if (data.error) throw new Error(data.error);
+    cacheSet('uplinks', data);
+    drawUplinks(container, data.results || [], null);
   } catch (err) {
-    container.innerHTML = `<div class="empty-state" style="padding:16px 0">Uplink unavailable — ${escapeHtml(err.message)}</div>`;
+    if (cached) drawUplinks(container, cached.data.results || [], cached.t);
+    else container.innerHTML = feedErrorHtml('The uplink', 'renderUplinks', err);
   }
+}
+
+function drawRipples(container, items, staleTs) {
+  const note = staleTs ? cacheNoteHtml(staleTs) : '';
+  if (!items.length) {
+    container.innerHTML = '<div class="empty-state" style="padding:16px 0">Nothing in the last hour.</div>' + note;
+    return;
+  }
+  container.innerHTML = items.map(r => `
+    <div class="ripple-item">
+      <div class="ripple-top">
+        <span>${escapeHtml(formatTime(r.icdatetime || r.datetime))} — ${escapeHtml(r.author)}</span>
+        <span class="ripple-streams">${escapeHtml((r.streams||'').split(',').slice(0,2).join(' '))}</span>
+      </div>
+      <div class="ripple-snippet">${escapeHtml(r.title)} — ${escapeHtml(String(r.content).slice(0,60))}${String(r.content).length>60?'…':''}</div>
+    </div>
+  `).join('') + note;
 }
 
 async function renderRippleFeed() {
   const container = document.getElementById('ripple-container');
-  container.innerHTML = '<div class="empty-state" style="padding:16px 0">Reading the ripples...</div>';
+  const cached = cacheGet('ripple');
+  if (cached) drawRipples(container, cached.data.results || [], null);
+  else container.innerHTML = '<div class="empty-state" style="padding:16px 0">Reading the ripples...</div>';
   try {
     const data = await apiGet('recentDrops', { minutes: 60 });
-    const items = data.results || [];
-    if (!items.length) {
-      container.innerHTML = '<div class="empty-state" style="padding:16px 0">Nothing in the last hour.</div>';
-      return;
-    }
-    container.innerHTML = items.map(r => `
-      <div class="ripple-item">
-        <div class="ripple-top">
-          <span>${escapeHtml(formatTime(r.icdatetime || r.datetime))} — ${escapeHtml(r.author)}</span>
-          <span class="ripple-streams">${escapeHtml((r.streams||'').split(',').slice(0,2).join(' '))}</span>
-        </div>
-        <div class="ripple-snippet">${escapeHtml(r.title)} — ${escapeHtml(String(r.content).slice(0,60))}${String(r.content).length>60?'…':''}</div>
-      </div>
-    `).join('');
+    if (data.error) throw new Error(data.error);
+    cacheSet('ripple', data);
+    drawRipples(container, data.results || [], null);
   } catch (err) {
-    container.innerHTML = `<div class="empty-state" style="padding:16px 0">Ripple feed unavailable — ${escapeHtml(err.message)}</div>`;
+    if (cached) drawRipples(container, cached.data.results || [], cached.t);
+    else container.innerHTML = feedErrorHtml('The ripple feed', 'renderRippleFeed', err);
   }
 }
 
@@ -998,12 +1174,24 @@ function formatTime(iso) {
    `icdatetime` field, which we use directly instead.
    ================================================================ */
 let icMapping = null; // { icAnchorDatetime, oocAnchorDatetime, icRatio, icNow, oocNow }
+let icMappingStale = false; // true after a failed refresh: the date is then an estimate from the last known mapping
+
+/** Restores the last known mapping so the in-game date keeps working without signal. */
+function loadCachedIcMapping() {
+  const c = cacheGet('icmapping');
+  if (c && c.data && !c.data.error) icMapping = c.data;
+}
 
 async function loadIcMapping() {
   try {
-    icMapping = await apiGet('icMapping', {});
+    const m = await apiGet('icMapping', {});
+    if (!m || m.error) throw new Error('No mapping');
+    icMapping = m;
+    icMappingStale = false;
+    cacheSet('icmapping', m);
   } catch (err) {
-    icMapping = null; // fall back to showing real time if the backend isn't configured yet
+    icMappingStale = true;
+    if (!icMapping) loadCachedIcMapping();
   }
 }
 
@@ -1017,48 +1205,19 @@ function computeIcClient(oocIso) {
   return new Date(icAnchor + diffMs * ratio).toISOString();
 }
 
-async function refreshIcBanners() {
-  await loadIcMapping();
-  const label = icMapping ? 'Date: ' + formatTime(icMapping.icNow) : 'Date: unavailable';
+function renderIcBanners() {
+  const label = icMapping
+    ? 'In-game date: ' + formatTime(computeIcClient(new Date().toISOString())) + (icMappingStale ? ' · offline estimate' : '')
+    : 'In-game date: unavailable until you have had signal once';
   const home = document.getElementById('ic-date-banner');
   const newScreen = document.getElementById('ic-date-banner-new');
   if (home) home.textContent = label;
   if (newScreen) newScreen.textContent = label;
 }
 
-/* ================================================================
-   7. TEMPLATES
-   ================================================================ */
-const TEMPLATES = [
-  { name: 'Sighting',   desc: 'Who/what you saw, where, when',        title: 'Sighting: ',   content: '' },
-  { name: 'Rumor',      desc: 'Something you heard secondhand',       title: 'Rumor: ',      content: '' },
-  { name: 'Document',   desc: 'Notes on a physical/found document',   title: 'Document: ',   content: '' },
-  { name: 'Freeform',   desc: 'Blank drop',                            title: '',             content: '' },
-];
-
-function renderTemplateGrid() {
-  const grid = document.getElementById('template-grid');
-  grid.innerHTML = '';
-  TEMPLATES.forEach((tpl, idx) => {
-    const card = document.createElement('div');
-    card.className = 'template-card';
-    card.setAttribute('role', 'button');
-    card.setAttribute('tabindex', '0');
-    card.innerHTML = `<div class="template-name">${escapeHtml(tpl.name)}</div><div class="template-desc">${escapeHtml(tpl.desc)}</div>`;
-    card.addEventListener('click', () => selectTemplate(idx));
-    card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectTemplate(idx); } });
-    grid.appendChild(card);
-  });
-}
-
-function selectTemplate(idx) {
-  const tpl = TEMPLATES[idx];
-  if (!tpl) return;
-  selectedTemplateIndex = idx;
-  document.getElementById('field-title').value = tpl.title;
-  document.getElementById('field-content').value = tpl.content;
-  document.querySelectorAll('.template-card').forEach((card, i) => card.classList.toggle('selected', i === idx));
-  document.getElementById('field-title').focus();
+async function refreshIcBanners() {
+  await loadIcMapping();
+  renderIcBanners();
 }
 
 /* ================================================================
@@ -1090,6 +1249,7 @@ function compressAndPreviewPhoto(file) {
         pendingPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.75);
         document.getElementById('photo-preview').src = pendingPhotoDataUrl;
         document.getElementById('photo-frame').classList.add('visible');
+        saveDraftSoon();
         resolve();
       };
       img.src = ev.target.result;
@@ -1106,14 +1266,33 @@ function clearPhoto() {
   document.getElementById('photo-input').value = '';
 }
 
-function clearNewDropForm() {
+function removePhoto() {
+  clearPhoto();
+  saveDraftSoon();
+}
+
+/** Empties the form fields only; the stored draft is left alone (used on log out). */
+function resetFormFields() {
   document.getElementById('field-title').value = '';
   document.getElementById('field-content').value = '';
   document.getElementById('field-streams').value = '';
+  document.getElementById('field-streams-entry').value = '';
+  renderStreamChips('field-streams');
   clearPhoto();
-  selectedTemplateIndex = null;
-  document.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
   showStatus('new-status', '', '');
+}
+
+/** Empties the form and forgets the stored draft. */
+function clearNewDropForm() {
+  resetFormFields();
+  try { localStorage.removeItem(draftKey()); } catch (err) {}
+  updateDraftDot();
+}
+
+/** The Clear button asks first, because it also throws away the photo. */
+function confirmClearForm() {
+  if (!formIsDirty()) { clearNewDropForm(); return; }
+  showConfirm('Clear this form? The text and photo are removed.', clearNewDropForm, { confirmLabel: 'Clear form' });
 }
 
 let heartbeatInterval = null;
@@ -1153,6 +1332,8 @@ async function syncMirror(note) {
     anything mirrored for this author that's missing here gets marked
     deleted — a safety net for deletions whose direct ping never arrived. */
 async function syncDeletionReconcile() {
+  // On a device that has never stored a drop, "nothing here" does not mean "all deleted".
+  if (state.freshStorage) return;
   try {
     await apiPost('reconcileDeleted', {
       author: state.username,
@@ -1167,6 +1348,7 @@ async function saveDrop(pushAfter) {
     await photoReadyPromise;
   }
 
+  commitStreamEntry('field-streams');
   const title = document.getElementById('field-title').value.trim();
   const content = document.getElementById('field-content').value.trim();
   const streams = document.getElementById('field-streams').value.trim();
@@ -1181,14 +1363,16 @@ async function saveDrop(pushAfter) {
     author: state.username,
     datetime: new Date().toISOString(),
     title, content, streams,
-    template: selectedTemplateIndex != null ? TEMPLATES[selectedTemplateIndex].name : '',
+    template: '',
     pushed: false,
+    pushPending: !!pushAfter,   // asked to push: stays queued until it has gone through
     photoDataUrl: pendingPhotoDataUrl || '',
   };
   state.notes.unshift(note);
   if (!saveNotes()) { state.notes.shift(); return; } // form stays filled so nothing is lost
   syncMirror(note);
   clearNewDropForm();
+  updateQueueBadge();
 
   if (!pushAfter) {
     showToast('Drop saved to My Lake.', [
@@ -1202,9 +1386,20 @@ async function saveDrop(pushAfter) {
     .then(() => showToast('Pushed into the Public Lake.', [
       { label: 'View in Public Lake', onClick: () => openSavedDropInPublicLake(note.id) },
     ]))
-    .catch(err => showToast('Saved, but push failed — ' + err.message, [
-      { label: 'View in My Lake', onClick: () => openSavedDropInMyLake(note.id) },
-    ]));
+    .catch(err => {
+      if (err.permanent) {
+        note.pushPending = false;
+        saveNotes();
+        updateQueueBadge();
+        showToast('Saved, but push failed — ' + err.message, [
+          { label: 'View in My Lake', onClick: () => openSavedDropInMyLake(note.id) },
+        ]);
+      } else {
+        showToast('Saved. No signal right now — it will push automatically once you are back online.', [
+          { label: 'View in My Lake', onClick: () => openSavedDropInMyLake(note.id) },
+        ]);
+      }
+    });
 }
 
 /* ================================================================
@@ -1236,10 +1431,10 @@ function renderLakeList() {
   }
 
   container.innerHTML = filtered.map(n => `
-    <div class="drop-card" role="button" tabindex="0" onclick="openDrop('${n.id}')">
+    <div class="drop-card" role="button" tabindex="0" onclick="openDrop('${n.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrop('${n.id}')}">
       <div class="drop-card-header">
         <div class="drop-card-title">${escapeHtml(n.title || '(untitled)')}</div>
-        ${n.pushed ? '<span class="drop-pushed-badge">PUSHED</span>' : ''}
+        ${n.pushed ? '<span class="drop-pushed-badge">PUSHED</span>' : (n.pushPending ? '<span class="drop-pushed-badge queued">QUEUED</span>' : '')}
       </div>
       <div class="drop-card-meta">${escapeHtml(formatTime(n.icdatetime || computeIcClient(n.datetime)))} · ${escapeHtml(n.author)}</div>
       <div class="drop-card-preview">${escapeHtml(n.content)}</div>
@@ -1262,6 +1457,8 @@ function openDrop(id) {
   document.getElementById('detail-title').value = note.title;
   document.getElementById('detail-content').value = note.content;
   document.getElementById('detail-streams').value = note.streams || '';
+  document.getElementById('detail-streams-entry').value = '';
+  renderStreamChips('detail-streams');
 
   const photo = document.getElementById('detail-photo');
   const photoFrame = document.getElementById('detail-photo-frame');
@@ -1289,6 +1486,7 @@ function openSavedDropInPublicLake(id) {
 function saveDetailEdits() {
   const note = state.notes.find(n => n.id === currentDropId);
   if (!note) return;
+  commitStreamEntry('detail-streams');
   note.title = document.getElementById('detail-title').value.trim();
   note.content = document.getElementById('detail-content').value.trim();
   note.streams = document.getElementById('detail-streams').value.trim();
@@ -1298,7 +1496,7 @@ function saveDetailEdits() {
 }
 
 function deleteDropConfirm() {
-  showConfirm('Delete this drop? This only removes it locally — if you already released it, it stays in the datalake.', () => {
+  showConfirm('Delete this drop? This only removes it locally — if you already pushed it, it stays in the datalake.', () => {
     const deletedId = currentDropId;
     state.notes = state.notes.filter(n => n.id !== deletedId);
     saveNotes();
@@ -1308,7 +1506,7 @@ function deleteDropConfirm() {
 }
 
 /* ================================================================
-   10. RELEASE (push) TO DATALAKE
+   10. PUSH TO DATALAKE
    ================================================================ */
 async function pushDrop() {
   const note = state.notes.find(n => n.id === currentDropId);
@@ -1318,7 +1516,7 @@ async function pushDrop() {
   saveDetailEdits();
 
   if (note.pushed) {
-    showConfirm('Already released. Release again and create a duplicate entry in the datalake?', () => executePush(note));
+    showConfirm('Already pushed. Push again and create a duplicate entry in the datalake?', () => executePush(note));
   } else {
     executePush(note);
   }
@@ -1326,24 +1524,34 @@ async function pushDrop() {
 
 /** The actual network call + local bookkeeping — shared by the detail screen's
     push button and the "push right after saving" prompt on the New Drop screen. */
+const pushInFlight = new Set();
+
 async function pushNoteCore(note) {
-  const data = await apiPost('pushDrop', {
-    id: note.id,
-    author: note.author,
-    datetime: note.datetime,
-    title: note.title,
-    content: note.content,
-    streams: note.streams,
-    template: note.template,
-    photoDataUrl: note.photoDataUrl || '',
-    source: 'drops', // identifies this app to other apps sharing the same datalake
-  });
-  if (data.error) throw new Error(data.error);
-  note.pushed = true;
-  note.icdatetime = data.icdatetime || note.icdatetime;
-  saveNotes();
-  syncMirror(note); // keep the mirror's "pushed" flag in sync
-  return data;
+  if (pushInFlight.has(note.id)) throw new Error('This drop is already being pushed.');
+  pushInFlight.add(note.id);
+  try {
+    const data = await apiPost('pushDrop', {
+      id: note.id,
+      author: note.author,
+      datetime: note.datetime,
+      title: note.title,
+      content: note.content,
+      streams: note.streams,
+      template: note.template,
+      photoDataUrl: note.photoDataUrl || '',
+      source: 'drops', // identifies this app to other apps sharing the same datalake
+    });
+    if (data.error) { const e = new Error(data.error); e.permanent = true; throw e; } // the server said no: do not retry
+    note.pushed = true;
+    delete note.pushPending;
+    note.icdatetime = data.icdatetime || note.icdatetime;
+    saveNotes();
+    syncMirror(note); // keep the mirror's "pushed" flag in sync
+    updateQueueBadge();
+    return data;
+  } finally {
+    pushInFlight.delete(note.id);
+  }
 }
 
 async function executePush(note) {
@@ -1364,7 +1572,14 @@ async function executePush(note) {
     );
   } catch (err) {
     btn.textContent = originalLabel;
-    showStatus('push-status', 'error', 'Push failed — check your connection. (' + err.message + ')');
+    if (!note.pushed && !err.permanent) {
+      note.pushPending = true;
+      saveNotes();
+      updateQueueBadge();
+      showStatus('push-status', 'warning', 'No signal right now — this drop is queued and pushes automatically once you are back online.');
+    } else {
+      showStatus('push-status', 'error', 'Push failed — ' + (err.permanent ? err.message : 'check your connection. (' + err.message + ')'));
+    }
   } finally {
     btn.disabled = false;
   }
@@ -1373,48 +1588,170 @@ async function executePush(note) {
 /* ================================================================
    11. DIVE (search the datalake)
    ================================================================ */
+let diveResults = [];      // everything the last dive returned, newest first
+let diveShown = 0;         // how many of those are on screen
+let diveLoadedAt = 0;
+let diveSeq = 0;           // ignores answers that arrive after a newer request
+const DIVE_PAGE = 25;
+let diveObserver = null;
+
+/** Streams known from the datalake (last copy) and from local drops, most used first. */
 function renderDiveStreamFilters() {
   const container = document.getElementById('dive-stream-filters');
-  const allStreams = new Set();
-  state.notes.forEach(n => (n.streams || '').split(',').map(s => s.trim()).filter(Boolean).forEach(s => allStreams.add(s)));
-  if (!allStreams.size) { container.innerHTML = '<span style="font-size:0.78rem;color:var(--text-muted)">No local streams yet — you can still type a free-text search term above.</span>'; return; }
-  container.innerHTML = [...allStreams].map(s => `
-    <span class="stream-chip selectable ${diveSelectedStreams.has(s) ? 'selected' : ''}" onclick="toggleDiveStream(this, '${escapeHtml(s)}')">${escapeHtml(s)}</span>
-  `).join('');
+  const names = getKnownStreams();
+  container.innerHTML = '';
+  if (!names.length) {
+    container.innerHTML = '<span style="font-size:0.78rem;color:var(--text-muted)">No streams yet — you can still type a search term above.</span>';
+    return;
+  }
+  names.forEach(n => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'stream-chip selectable removable' + (diveSelectedStreams.has(n) ? ' selected' : '');
+    chip.textContent = n;
+    chip.setAttribute('aria-pressed', diveSelectedStreams.has(n) ? 'true' : 'false');
+    chip.onclick = () => toggleDiveStream(chip, n);
+    container.appendChild(chip);
+  });
 }
 
 function toggleDiveStream(el, stream) {
   if (diveSelectedStreams.has(stream)) diveSelectedStreams.delete(stream);
   else diveSelectedStreams.add(stream);
   el.classList.toggle('selected');
+  el.setAttribute('aria-pressed', diveSelectedStreams.has(stream) ? 'true' : 'false');
+  performDive();
+}
+
+/** Same matching the backend uses, for searching the saved copy without signal. */
+function filterDiveLocal(list, q, streams) {
+  const term = q.toLowerCase();
+  const wanted = streams ? streams.toLowerCase().split(',').filter(Boolean) : [];
+  return list.filter(r => {
+    if (term && !(String(r.title).toLowerCase().includes(term) || String(r.content).toLowerCase().includes(term) || String(r.streams).toLowerCase().includes(term))) return false;
+    if (wanted.length) {
+      const rs = String(r.streams).toLowerCase().split(',').map(x => x.trim());
+      if (!wanted.some(w => rs.includes(w))) return false;
+    }
+    return true;
+  });
 }
 
 async function performDive() {
   const q = document.getElementById('dive-query').value.trim();
   const streams = [...diveSelectedStreams].join(',');
+  const searching = !!(q || streams);
   const resultsEl = document.getElementById('dive-results');
+  const seq = ++diveSeq;
   showStatus('dive-status', '', '');
-  resultsEl.innerHTML = '<div class="empty-state" style="padding:24px 0"><span class="spinner"></span></div>';
+  if (!diveResults.length) resultsEl.innerHTML = '<div class="empty-state" style="padding:24px 0"><span class="spinner"></span></div>';
 
+  let list = null;
+  let staleTs = null;
   try {
     const data = await apiGet('dive', { q, streams, author: state.username, source: 'drops' });
     if (data.error) throw new Error(data.error);
-    const results = data.results || [];
-    if (!results.length) {
-      resultsEl.innerHTML = `<div class="empty-state"><div class="empty-state-mark">≈</div>No drops matched.</div>`;
+    list = data.results || [];
+    if (!searching) cacheSet('dive_all', { results: list }); // a blank dive is not logged as a search
+  } catch (err) {
+    const c = cacheGet('dive_all');
+    if (c && c.data && Array.isArray(c.data.results)) {
+      list = searching ? filterDiveLocal(c.data.results, q, streams) : c.data.results;
+      staleTs = c.t;
+    } else {
+      if (seq !== diveSeq) return;
+      diveResults = [];
+      showStatus('dive-status', 'error', (isOfflineError(err) ? 'No signal — ' : 'The datalake did not answer — ') + 'nothing saved to show yet.');
+      resultsEl.innerHTML = '';
       return;
     }
-    resultsEl.innerHTML = results.map(r => `
-      <div class="drop-card">
-        <div class="drop-card-header"><div class="drop-card-title">${escapeHtml(r.title)}</div></div>
-        <div class="drop-card-meta">${escapeHtml(formatTime(r.icdatetime || r.datetime))} · ${escapeHtml(r.author)}</div>
-        <div class="drop-card-preview" style="white-space:normal">${escapeHtml(r.content)}</div>
-        ${r.streams ? `<div class="streams-row">${String(r.streams).split(',').filter(Boolean).map(s => `<span class="stream-chip">${escapeHtml(s.trim())}</span>`).join('')}</div>` : ''}
-      </div>
-    `).join('');
+  }
+  if (seq !== diveSeq) return; // a newer search is already on its way
+  diveResults = list;
+  diveLoadedAt = Date.now();
+  diveShown = 0;
+  resultsEl.innerHTML = '';
+  if (staleTs) showStatus('dive-status', 'warning', 'No signal — showing the copy saved at ' + formatClock(staleTs) + '.');
+  document.getElementById('dive-results-heading').textContent = searching
+    ? (list.length === 1 ? '1 match' : list.length + ' matches')
+    : 'All drops · ' + list.length + ' · newest first';
+  renderMoreDive();
+}
+
+function diveCardHtml(r) {
+  return `
+    <div class="drop-card" style="cursor:default">
+      <div class="drop-card-header"><div class="drop-card-title">${escapeHtml(r.title)}</div></div>
+      <div class="drop-card-meta">${escapeHtml(formatTime(r.icdatetime || r.datetime))} · ${escapeHtml(r.author)}</div>
+      <div class="drop-card-preview" style="white-space:normal">${escapeHtml(r.content)}</div>
+      ${r.streams ? `<div class="streams-row">${String(r.streams).split(',').filter(Boolean).map(s => `<span class="stream-chip">${escapeHtml(s.trim())}</span>`).join('')}</div>` : ''}
+    </div>`;
+}
+
+/** Shows the next page of results. Reaching the end of the list loads the next page by itself. */
+function renderMoreDive() {
+  const resultsEl = document.getElementById('dive-results');
+  const old = resultsEl.querySelector('.dive-more');
+  if (old) old.remove();
+  if (!diveResults.length) {
+    resultsEl.innerHTML = '<div class="empty-state"><div class="empty-state-mark">≈</div>No drops matched.</div>';
+    return;
+  }
+  const next = diveResults.slice(diveShown, diveShown + DIVE_PAGE);
+  resultsEl.insertAdjacentHTML('beforeend', next.map(diveCardHtml).join(''));
+  diveShown += next.length;
+  if (diveShown < diveResults.length) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'btn btn-secondary dive-more';
+    more.textContent = 'Show more (' + (diveResults.length - diveShown) + ' left)';
+    more.onclick = renderMoreDive;
+    resultsEl.appendChild(more);
+    if ('IntersectionObserver' in window) {
+      if (!diveObserver) {
+        diveObserver = new IntersectionObserver(entries => {
+          if (entries.some(e => e.isIntersecting)) renderMoreDive();
+        }, { root: document.getElementById('screen-dive'), rootMargin: '300px' });
+      }
+      diveObserver.disconnect();
+      diveObserver.observe(more);
+    }
+  }
+}
+
+/** Brings back drops this callsign pushed earlier, from the datalake itself. Drops that were
+    only saved (never pushed) and photos are not in the datalake, so they cannot come back this way. */
+async function restorePushedDrops() {
+  const btn = document.getElementById('restore-btn');
+  btn.disabled = true;
+  try {
+    const data = await apiGet('dive', { q: '', streams: '', author: state.username, source: 'drops' });
+    if (data.error) throw new Error(data.error);
+    const me = state.username.trim().toLowerCase();
+    const have = new Set(state.notes.map(n => String(n.id)));
+    let added = 0;
+    (data.results || []).forEach(r => {
+      if (String(r.author).trim().toLowerCase() !== me || have.has(String(r.id))) return;
+      state.notes.push({
+        id: String(r.id), author: r.author, datetime: r.datetime, icdatetime: r.icdatetime,
+        title: String(r.title || ''), content: String(r.content || ''), streams: String(r.streams || ''),
+        template: String(r.template || ''), pushed: true, photoDataUrl: '',
+      });
+      added++;
+    });
+    if (added) {
+      state.notes.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+      saveNotes();
+      setLakeTab('archive');
+    }
+    renderLakeList();
+    showToast(added
+      ? 'Restored ' + added + (added === 1 ? ' drop' : ' drops') + ' from the datalake (photos stay in the datalake).'
+      : 'Nothing to restore — every drop you pushed is already here.');
   } catch (err) {
-    showStatus('dive-status', 'error', 'Dive failed — ' + err.message);
-    resultsEl.innerHTML = '';
+    showToast('Could not reach the datalake — try again once you have signal.');
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -1444,11 +1781,70 @@ function exportCSV() {
 /* ================================================================
    13. THEME TOGGLE
    ================================================================ */
+/* Accent colours: [accent, accent-dim, accent-muted] for dark and for light mode.
+   The light values are darker so text and white button labels stay readable. */
+const ACCENTS = {
+  blue:    { label: 'Blue',    dark: ['#3aa0ff', '#1a3a52', '#0f2a3d'], light: ['#1560c4', '#cfe3f7', '#dbeaf9'] },
+  green:   { label: 'Green',   dark: ['#55d66b', '#1c4a26', '#12301a'], light: ['#176a32', '#cfe9d6', '#dcf0e1'] },
+  orange:  { label: 'Orange',  dark: ['#ff9a3c', '#5a3a14', '#3a2610'], light: ['#a34a06', '#f6dcc0', '#fbe8d3'] },
+  magenta: { label: 'Magenta', dark: ['#ff5ccf', '#5a1f4a', '#3a1430'], light: ['#b01c7c', '#f3cfe6', '#f9dcee'] },
+  red:     { label: 'Red',     dark: ['#ff5252', '#5a1c1c', '#3a1212'], light: ['#b71c1c', '#f4cccc', '#f9dada'] },
+  purple:  { label: 'Purple',  dark: ['#b18cff', '#3b2a66', '#261a48'], light: ['#6d3fc7', '#dccff4', '#e8defa'] },
+};
+let currentTheme = 'dark';
+let currentAccent = 'blue';
+
+function getSavedAccent() {
+  let a = 'blue';
+  try { a = localStorage.getItem(STORAGE_KEY_ACCENT) || 'blue'; } catch (err) {}
+  return ACCENTS[a] ? a : 'blue';
+}
+
+function applyColors() {
+  const mode = currentTheme === 'light' ? 'light' : 'dark';
+  const c = (ACCENTS[currentAccent] || ACCENTS.blue)[mode];
+  const st = document.body.style;
+  st.setProperty('--accent', c[0]);
+  st.setProperty('--accent-dim', c[1]);
+  st.setProperty('--accent-muted', c[2]);
+  st.setProperty('--on-accent', mode === 'light' ? '#ffffff' : '#04141c');
+  document.body.setAttribute('data-accent', currentAccent);
+  renderSwatches();
+}
+
+function applyAccent(name) {
+  if (!ACCENTS[name]) return;
+  currentAccent = name;
+  try { localStorage.setItem(STORAGE_KEY_ACCENT, name); } catch (err) {}
+  applyColors();
+}
+
+function renderSwatches() {
+  const row = document.getElementById('swatch-row');
+  if (!row) return;
+  const mode = currentTheme === 'light' ? 'light' : 'dark';
+  row.innerHTML = '';
+  Object.keys(ACCENTS).forEach(name => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', name === currentAccent ? 'true' : 'false');
+    b.setAttribute('aria-label', ACCENTS[name].label);
+    b.title = ACCENTS[name].label;
+    b.innerHTML = '<span class="swatch-dot" style="background:' + ACCENTS[name][mode][0] + '"></span>';
+    b.onclick = () => applyAccent(name);
+    row.appendChild(b);
+  });
+}
+
 function applyTheme(theme) {
+  currentTheme = theme;
   document.body.setAttribute('data-theme', theme);
   document.getElementById('theme-toggle').checked = theme === 'light';
   document.getElementById('theme-label').textContent = theme === 'light' ? 'Dark' : 'Light';
   saveTheme(theme);
+  applyColors();
 }
 document.getElementById('theme-toggle').addEventListener('change', function() {
   applyTheme(this.checked ? 'light' : 'dark');
@@ -1474,22 +1870,31 @@ async function openStreamTagPicker(targetInputId) {
   list.innerHTML = '<div class="empty-state" style="padding:16px 0">Loading streams...</div>';
   overlay.classList.add('open');
 
+  let data = null;
+  let staleTs = null;
   try {
-    const data = await apiGet('allStreams', {});
-    const allStreams = data.streams || [];
-    if (!allStreams.length) {
-      list.innerHTML = '<div class="empty-state" style="padding:16px 0">No streams in the datalake yet — just type your own.</div>';
+    data = await apiGet('allStreams', {});
+    if (data.error) throw new Error(data.error);
+    cacheSet('streams', data);
+  } catch (err) {
+    const c = cacheGet('streams');
+    if (c) { data = c.data; staleTs = c.t; }
+    else {
+      list.innerHTML = `<div class="empty-state" style="padding:16px 0">${isOfflineError(err) ? 'No signal' : 'Could not load the streams'} — type your own instead.</div>`;
       return;
     }
-    list.innerHTML = allStreams.map(s => `
-      <label class="picker-row">
-        <input type="checkbox" value="${escapeHtml(s)}" ${currentTags.some(t => t.toLowerCase() === s.toLowerCase()) ? 'checked' : ''} />
-        ${escapeHtml(s)} <span style="color:var(--text-muted); margin-left:auto">${(data.counts && data.counts[s]) || 0}</span>
-      </label>
-    `).join('');
-  } catch (err) {
-    list.innerHTML = `<div class="empty-state" style="padding:16px 0">Failed to load streams — ${escapeHtml(err.message)}</div>`;
   }
+  const allStreams = data.streams || [];
+  if (!allStreams.length) {
+    list.innerHTML = '<div class="empty-state" style="padding:16px 0">No streams in the datalake yet — just type your own.</div>';
+    return;
+  }
+  list.innerHTML = (staleTs ? cacheNoteHtml(staleTs) : '') + allStreams.map(s => `
+    <label class="picker-row">
+      <input type="checkbox" value="${escapeHtml(s)}" ${currentTags.some(t => t.toLowerCase() === s.toLowerCase()) ? 'checked' : ''} />
+      ${escapeHtml(s)} <span style="color:var(--text-muted); margin-left:auto">${(data.counts && data.counts[s]) || 0}</span>
+    </label>
+  `).join('');
 }
 
 function closeStreamTagPicker() {
@@ -1503,11 +1908,14 @@ function saveStreamTagPicker() {
 
   // Keep any free-text tags the person already typed that aren't in the
   // existing-streams list (e.g. a brand-new tag), alongside the checked ones.
-  const input = document.getElementById(tagPickerTargetInputId);
+  const id = tagPickerTargetInputId;
+  const input = document.getElementById(id);
   const existingTyped = input.value.split(',').map(s => s.trim()).filter(Boolean);
   const merged = [...existingTyped.filter(t => !checked.some(c => c.toLowerCase() === t.toLowerCase())), ...checked];
 
   input.value = merged.join(', ');
+  renderStreamChips(id);
+  onStreamsChanged(id);
   closeStreamTagPicker();
 }
 
@@ -1581,18 +1989,269 @@ document.getElementById('confirm-yes').addEventListener('click', () => {
 document.getElementById('confirm-overlay').addEventListener('click', function(e) { if (e.target === this) closeConfirm(); });
 
 /* ================================================================
+   STREAM INPUT — chips + suggestions. The hidden input (#<id>) still holds
+   the comma-separated string the rest of the app reads and writes.
+   ================================================================ */
+function getStreamList(id) {
+  return document.getElementById(id).value.split(',').map(s => s.trim()).filter(Boolean);
+}
+
+function setStreamList(id, list) {
+  document.getElementById(id).value = list.join(', ');
+  renderStreamChips(id);
+}
+
+function onStreamsChanged(id) {
+  if (id === 'field-streams') saveDraftSoon();
+}
+
+/** Streams already in the datalake (last known copy) plus the ones in local drops, most used first. */
+function getKnownStreams() {
+  const counts = new Map();
+  const c = cacheGet('streams');
+  if (c && c.data && Array.isArray(c.data.streams)) {
+    c.data.streams.forEach(s => counts.set(s, (c.data.counts && c.data.counts[s]) || 0));
+  }
+  const lower = new Set([...counts.keys()].map(k => k.toLowerCase()));
+  state.notes.forEach(n => (n.streams || '').split(',').map(s => s.trim()).filter(Boolean).forEach(s => {
+    if (!lower.has(s.toLowerCase())) { counts.set(s, 0); lower.add(s.toLowerCase()); }
+  }));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]);
+}
+
+function addStream(id, raw) {
+  let tag = String(raw).trim().replace(/\s+/g, ' ');
+  if (!tag) return;
+  const known = getKnownStreams().find(n => n.toLowerCase() === tag.toLowerCase());
+  if (known) tag = known; // reuse the existing spelling instead of creating a near-duplicate
+  const list = getStreamList(id);
+  if (!list.some(t => t.toLowerCase() === tag.toLowerCase())) list.push(tag);
+  setStreamList(id, list);
+  onStreamsChanged(id);
+}
+
+/** Turns whatever is still typed in the entry box into chips. */
+function commitStreamEntry(id) {
+  const entry = document.getElementById(id + '-entry');
+  if (!entry) return;
+  const text = entry.value;
+  entry.value = '';
+  text.split(',').forEach(p => addStream(id, p));
+  renderStreamSuggestions(id);
+}
+
+function renderStreamChips(id) {
+  const wrap = document.getElementById(id + '-chips');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  getStreamList(id).forEach(tag => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'stream-chip removable';
+    b.setAttribute('aria-label', 'Remove stream ' + tag);
+    b.innerHTML = escapeHtml(tag) + ' <span aria-hidden="true">✕</span>';
+    b.onclick = () => { setStreamList(id, getStreamList(id).filter(t => t !== tag)); onStreamsChanged(id); };
+    wrap.appendChild(b);
+  });
+  renderStreamSuggestions(id);
+}
+
+function renderStreamSuggestions(id) {
+  const box = document.getElementById(id + '-suggest');
+  const entry = document.getElementById(id + '-entry');
+  if (!box || !entry) return;
+  const q = entry.value.trim().toLowerCase();
+  const chosen = new Set(getStreamList(id).map(s => s.toLowerCase()));
+  const names = getKnownStreams()
+    .filter(n => !chosen.has(n.toLowerCase()) && (!q || n.toLowerCase().includes(q)))
+    .slice(0, q ? 8 : 6);
+  box.innerHTML = '';
+  names.forEach(n => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'stream-chip selectable';
+    b.textContent = n;
+    b.addEventListener('mousedown', e => e.preventDefault()); // keep the keyboard open
+    b.onclick = () => { entry.value = ''; addStream(id, n); };
+    box.appendChild(b);
+  });
+}
+
+function initStreamInput(id) {
+  const entry = document.getElementById(id + '-entry');
+  entry.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commitStreamEntry(id); }
+    else if (e.key === 'Backspace' && !entry.value) {
+      const list = getStreamList(id);
+      if (list.length) { list.pop(); setStreamList(id, list); onStreamsChanged(id); }
+    }
+  });
+  entry.addEventListener('input', () => {
+    if (entry.value.includes(',')) {
+      const parts = entry.value.split(',');
+      const rest = parts.pop();
+      parts.forEach(p => addStream(id, p));
+      entry.value = rest.replace(/^\s+/, '');
+    }
+    renderStreamSuggestions(id);
+    onStreamsChanged(id);
+  });
+  entry.addEventListener('focus', () => setTimeout(() => entry.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300));
+  renderStreamChips(id);
+}
+
+async function fetchStreamsInBackground() {
+  const c = cacheGet('streams');
+  if (c && Date.now() - c.t < 60000) return;
+  try {
+    const d = await apiGet('allStreams', {});
+    if (d && !d.error) { cacheSet('streams', d); renderStreamSuggestions('field-streams'); }
+  } catch (err) { /* offline: the cached list is used */ }
+}
+
+/* ================================================================
+   DRAFT — the New Drop form survives a reload, a closed tab or a
+   phone that clears the app from memory. One draft per callsign.
+   ================================================================ */
+let draftTimer = null;
+
+function draftKey() { return STORAGE_KEY_DRAFT + (state.username || ''); }
+
+function formIsDirty() {
+  return !!(document.getElementById('field-title').value.trim()
+    || document.getElementById('field-content').value.trim()
+    || document.getElementById('field-streams').value.trim()
+    || document.getElementById('field-streams-entry').value.trim()
+    || pendingPhotoDataUrl);
+}
+
+function saveDraftSoon() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(writeDraft, 300);
+}
+
+function writeDraft() {
+  clearTimeout(draftTimer);
+  if (!state.username) return;
+  if (!formIsDirty()) {
+    try { localStorage.removeItem(draftKey()); } catch (err) {}
+    updateDraftDot();
+    return;
+  }
+  const d = {
+    title: document.getElementById('field-title').value,
+    content: document.getElementById('field-content').value,
+    streams: document.getElementById('field-streams').value,
+    entry: document.getElementById('field-streams-entry').value,
+    photo: pendingPhotoDataUrl || '',
+  };
+  try { localStorage.setItem(draftKey(), JSON.stringify(d)); }
+  catch (err) {
+    d.photo = ''; // storage is tight: keep the text, drop the photo
+    try { localStorage.setItem(draftKey(), JSON.stringify(d)); } catch (err2) {}
+  }
+  updateDraftDot();
+}
+
+function restoreDraft() {
+  try {
+    const raw = localStorage.getItem(draftKey());
+    if (!raw) { updateDraftDot(); return; }
+    const d = JSON.parse(raw);
+    document.getElementById('field-title').value = d.title || '';
+    document.getElementById('field-content').value = d.content || '';
+    document.getElementById('field-streams').value = d.streams || '';
+    document.getElementById('field-streams-entry').value = d.entry || '';
+    if (d.photo) {
+      pendingPhotoDataUrl = d.photo;
+      document.getElementById('photo-preview').src = d.photo;
+      document.getElementById('photo-frame').classList.add('visible');
+    }
+    renderStreamChips('field-streams');
+  } catch (err) { /* a broken draft is not worth blocking the login */ }
+  updateDraftDot();
+}
+
+/** Small dot on the New tab while an unsent draft exists and you are elsewhere. */
+function updateDraftDot() {
+  const btn = document.querySelector('.nav-btn[data-screen="new"]');
+  if (!btn) return;
+  const has = !btn.classList.contains('active') && !!state.username && formIsDirty();
+  btn.classList.toggle('has-draft', has);
+  btn.setAttribute('aria-label', has ? 'New, unsent draft' : 'New');
+}
+
+/* ================================================================
+   PUSH QUEUE — a drop you asked to push stays queued until it has gone
+   through, and is retried when the phone is back online.
+   ================================================================ */
+let flushingQueue = false;
+
+function pendingNotes() {
+  return state.notes.filter(n => n.pushPending && !n.pushed);
+}
+
+function updateQueueBadge() {
+  const count = pendingNotes().length;
+  const badge = document.getElementById('nav-lake-badge');
+  if (badge) { badge.textContent = count; badge.style.display = count ? 'inline-flex' : 'none'; }
+  const btn = document.querySelector('.nav-btn[data-screen="lake"]');
+  if (btn) btn.setAttribute('aria-label', count ? 'Lakes, ' + count + ' waiting to push' : 'Lakes');
+}
+
+async function flushPushQueue() {
+  if (flushingQueue || !state.username || navigator.onLine === false) return;
+  const queue = pendingNotes().filter(n => !pushInFlight.has(n.id));
+  if (!queue.length) return;
+  flushingQueue = true;
+  let pushed = 0;
+  try {
+    for (const note of queue) {
+      try { await pushNoteCore(note); pushed++; }
+      catch (err) {
+        if (err.permanent) { note.pushPending = false; saveNotes(); continue; }
+        break; // no signal: stop here, try again later
+      }
+    }
+  } finally {
+    flushingQueue = false;
+  }
+  updateQueueBadge();
+  if (document.getElementById('screen-lake').classList.contains('active')) renderLakeList();
+  if (pushed) showToast(pushed === 1 ? 'A queued drop was pushed into the Public Lake.' : pushed + ' queued drops were pushed into the Public Lake.');
+}
+
+/* ================================================================
    15. BOOT
    ================================================================ */
 (function boot() {
+  currentAccent = getSavedAccent();
   applyTheme(getSavedTheme());
+  initStreamInput('field-streams');
+  initStreamInput('detail-streams');
+  ['field-title', 'field-content'].forEach(id => document.getElementById(id).addEventListener('input', saveDraftSoon));
+
   const remembered = getRememberedUsername();
   if (remembered) {
     document.getElementById('login-username').value = remembered;
     document.getElementById('login-password').focus();
   }
   document.getElementById('login-password').addEventListener('keydown', e => { if (e.key === 'Enter') handleLogin(); });
+  document.getElementById('dive-query').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); performDive(); } });
   document.getElementById('login-username').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('login-password').focus(); });
-  showScreen('login');
+
+  // Save the draft the moment the page is hidden, and retry queued pushes when the phone is back.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') writeDraft();
+    else flushPushQueue();
+  });
+  window.addEventListener('pagehide', writeDraft);
+  window.addEventListener('online', flushPushQueue);
+  setInterval(flushPushQueue, 45000);
+
+  const sessionUser = readSession();
+  if (sessionUser) enterApp(sessionUser);
+  else showScreen('login');
 })();
 
 /* Offline support: only when served over http(s), not when opened as a file. */
