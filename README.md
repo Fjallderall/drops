@@ -17,7 +17,7 @@ After the first visit the participant app also opens offline (`sw.js`). It check
 
 ## Still works as a single file
 
-`drops.html` has its settings inline (`APPS_SCRIPT_URL`, `SHARED_PASSWORD`, `EVENT_NAME` under "OPERATOR CONFIGURATION") and does not need the other files, so it can still be handed out as a standalone file. `config.js` is not loaded by any page.
+`drops.html` has its settings inline (`APPS_SCRIPT_URL`, `SHARED_PASSWORD`, `EVENT_NAME` under "OPERATOR CONFIGURATION") and does not need the other files, so it can still be handed out as a standalone file.
 
 ## Notes
 
