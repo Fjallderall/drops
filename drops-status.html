@@ -491,9 +491,13 @@ function closeStreamDrops() {
 let droppyWhisperIdx = 0;
 async function renderDroppy(recentItems) {
   const n = (recentItems || []).length;
-  const tier = n >= 5 ? 'thriving' : n >= 2 ? 'ok' : n >= 1 ? 'struggling' : 'urgent';
+  let tier = n >= 5 ? 'thriving' : n >= 2 ? 'ok' : n >= 1 ? 'struggling' : 'urgent';
+  // Droppy sleeps from 20:00 to 11:00 (local time) and does not starve then.
+  const hour = new Date().getHours();
+  const isAsleep = hour >= 20 || hour < 11;
+  if (isAsleep && (tier === 'struggling' || tier === 'urgent')) tier = 'ok';
   const emote = { thriving: '^_^', ok: '-_-', struggling: 'u_u', urgent: 'x_x' }[tier];
-  const labels = { thriving: 'Well fed', ok: 'Stable', struggling: 'Getting hungry', urgent: 'Starving. Nobody has dropped anything for an hour.' };
+  const labels = { thriving: 'Well fed', ok: isAsleep ? 'Sleeping. Droppy does not get hungry at night.' : 'Stable', struggling: 'Getting hungry', urgent: 'Starving. Nobody has dropped anything for an hour.' };
   document.getElementById('droppy-face').textContent = '    .\n   / \\\n  /   \\\n | ' + emote + ' |\n  \\___/';
   document.getElementById('droppy-face').style.opacity = { thriving: 1, ok: 0.85, struggling: 0.65, urgent: 0.5 }[tier];
   document.getElementById('droppy-box').classList.toggle('urgent', tier === 'urgent');
@@ -504,7 +508,7 @@ async function renderDroppy(recentItems) {
     const whispers = (data && data.whispers) || [];
     if (whispers.length) {
       const w = whispers[droppyWhisperIdx++ % whispers.length];
-      line = '"' + w.text + '"';
+      line = '"' + w.text + '"' + (w.name ? ' - ' + w.name : '');
     } else {
       const q = data && data.content && data.content.quote;
       if (q && q.length) line = '"' + q[droppyWhisperIdx++ % q.length].text.replace(/\[name\]/gi, 'Droppy') + '"';

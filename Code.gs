@@ -109,7 +109,7 @@ SEARCH_LOG: {
   },
   DROPPY_WHISPERS: {
     name: 'DroppyWhispers',
-    // author is stored for the organisers only and is never sent to players. Set hidden to yes to remove a whisper.
+    // author is the callsign, name is Droppy's name. Players see them as "NAME - callsign". Set hidden to yes to remove a whisper.
     columns: ['timestamp', 'author', 'text', 'name', 'hidden'],
   },
   PRIVATE_MIRROR: {
@@ -905,11 +905,21 @@ function handleDroppyContent_() {
     .filter(r => String(r.hidden).toLowerCase() !== 'yes' && String(r.text || '').trim())
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
     .slice(0, 40)
-    .map(r => ({ text: String(r.text), name: String(r.name || '') }));
+    .map(r => ({ text: String(r.text), name: droppyWhisperSignature_(r.name, r.author) }));
   return { content: content, whispers: whispers };
 }
 
-/** Stores a whisper (max 144 characters, one per author per 30 seconds). */
+/** How a whisper is signed everywhere: "[name of pet] - [name of logged in character]". */
+function droppyWhisperSignature_(petName, callsign) {
+  const pet = String(petName || '').trim() || 'DROPPY';
+  return pet + ' - ' + String(callsign || '').trim();
+}
+
+/**
+ * Stores a whisper (max 144 characters, one per author per 30 seconds).
+ * A whisper is also dropped into the datalake as a normal drop (stream "whisper"),
+ * signed with the pet's name and the callsign, so it shows up in Dive for everyone.
+ */
 function handleDroppyWhisper_(body) {
   const text = String(body.text || '').trim().slice(0, 144);
   const author = String(body.author || '').trim().slice(0, 60);
@@ -922,8 +932,16 @@ function handleDroppyWhisper_(body) {
       return { error: 'Wait a moment before whispering again.' };
     }
   }
+  const petName = String(body.name || '').slice(0, 16);
   getSheet_(SHEETS.DROPPY_WHISPERS).appendRow(sanitizeRow_([
-    new Date().toISOString(), author, text, String(body.name || '').slice(0, 16), '',
+    new Date().toISOString(), author, text, petName, '',
   ]));
+  handlePushDrop_({
+    author: droppyWhisperSignature_(petName, author),
+    title: 'Whisper',
+    content: text,
+    streams: 'whisper',
+    source: 'droppy',
+  });
   return { ok: true };
 }

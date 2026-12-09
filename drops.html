@@ -770,13 +770,13 @@
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('play')">Play</button>
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('rest')">Rest</button>
         </div>
-        <div class="droppy-hint">Droppy likes data best: every drop you save or push is a proper meal. A snack fills it up a little, but it is only a snack. Left alone, Droppy gets hungry, tired and low.</div>
+        <div class="droppy-hint">Droppy likes data best: every drop you save or push is a proper meal. A snack fills it up a little, but it is only a snack. Left alone during the day, Droppy gets hungry, tired and low. It sleeps from 20:00 to 11:00 and does not starve then.</div>
       </div>
 
       <div class="field">
         <label for="droppy-whisper">Whisper to Droppy</label>
         <input type="text" id="droppy-whisper" maxlength="144" placeholder="Something for the lake to carry..." oninput="droppyWhisperCount()" />
-        <div class="droppy-hint"><span id="droppy-whisper-count">144</span> left · Whispers show up for all players without your callsign. The organisers can see who sent them.</div>
+        <div class="droppy-hint"><span id="droppy-whisper-count">144</span> left · Whispers are dropped into the lake as well, signed with Droppy's name and your callsign.</div>
       </div>
       <button class="btn btn-secondary" id="droppy-whisper-send" onclick="droppySendWhisper()">Send whisper</button>
       <div id="droppy-whisper-status" class="status-bar" style="margin-top:var(--gap)"></div>
@@ -2416,10 +2416,31 @@ function droppyLoad() {
 function droppyPersist() {
   try { localStorage.setItem(STORAGE_KEY_DROPPY + state.username, JSON.stringify(droppy)); } catch (err) {}
 }
+/** Droppy sleeps from 20:00 to 11:00 (local time): nothing decays then, so it never starves overnight. */
+const DROPPY_AWAKE_FROM_HOUR = 11;
+const DROPPY_AWAKE_UNTIL_HOUR = 20;
+const DROPPY_MAX_DAYS_COUNTED = 30;   // a longer absence has emptied every stat anyway
+
+/** Hours between two moments that fall inside the awake window (11:00-20:00 local time). */
+function droppyAwakeHoursBetween(fromMs, toMs) {
+  const earliest = Math.max(fromMs, toMs - DROPPY_MAX_DAYS_COUNTED * 86400000);
+  const day = new Date(earliest);
+  day.setHours(0, 0, 0, 0);
+  let awakeMs = 0;
+  while (day.getTime() < toMs) {
+    const windowStart = new Date(day); windowStart.setHours(DROPPY_AWAKE_FROM_HOUR, 0, 0, 0);
+    const windowEnd = new Date(day);   windowEnd.setHours(DROPPY_AWAKE_UNTIL_HOUR, 0, 0, 0);
+    const overlapMs = Math.min(toMs, windowEnd.getTime()) - Math.max(earliest, windowStart.getTime());
+    if (overlapMs > 0) awakeMs += overlapMs;
+    day.setDate(day.getDate() + 1);
+  }
+  return awakeMs / 3600000;
+}
+
 function droppyDecay() {
   if (!droppy) return;
   const now = Date.now();
-  const hours = (now - droppy.lastChecked) / 3600000;
+  const hours = droppyAwakeHoursBetween(droppy.lastChecked, now);
   if (hours > 0) Object.keys(DROPPY_DECAY_PER_HOUR).forEach(k => { droppy.stats[k] = clampPercent(droppy.stats[k] - DROPPY_DECAY_PER_HOUR[k] * hours); });
   droppy.lastChecked = now;
   droppyPersist();
@@ -2583,7 +2604,7 @@ async function droppySendWhisper() {
     if (data.error) { showStatus('droppy-whisper-status', 'error', data.error); }
     else {
       input.value = ''; droppyWhisperCount();
-      showStatus('droppy-whisper-status', 'success', 'Whisper sent. Other players may hear it from their Droppy.');
+      showStatus('droppy-whisper-status', 'success', 'Whisper dropped into the lake. Other players may hear it from their Droppy.');
       droppyLog('You whisper something to ' + droppy.name + '. It carries it into the lake.');
       droppyPersist(); droppyRender();
     }
