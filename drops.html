@@ -137,9 +137,9 @@
     text-transform: uppercase;
   }
 
-  #topbar-right { display: flex; align-items: center; gap: 14px; }
+  #topbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
-  #topbar-user { font-size: 0.78rem; color: var(--text-muted); }
+  #topbar-user { font-size: 0.78rem; color: var(--text-muted); max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .theme-switch { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px; }
   .theme-switch input { display: none; }
@@ -445,8 +445,17 @@
   .lake-restore { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); }
   .lake-restore p { margin-bottom: 10px; line-height: 1.5; }
   .dive-more { margin: 4px 0 var(--gap); }
+  .display-menu {
+    display: none; position: absolute; top: 100%; right: var(--gap); margin-top: 6px; z-index: 30; width: 292px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px 8px; box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+  }
+  .display-menu.open { display: block; }
+  .menu-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px; }
+  .display-menu .swatch-row { margin-bottom: 6px; gap: 0; flex-wrap: nowrap; }
+  .display-menu .theme-switch { padding: 8px 0; }
   .device-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 12px;
     margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
   }
 
@@ -523,6 +532,16 @@
     <div id="topbar-right">
       <span id="topbar-user"></span>
       <button class="icon-btn" id="refresh-btn" onclick="refreshCurrentScreen()" aria-label="Refresh" title="Refresh">⟳</button>
+      <button class="icon-btn" id="display-btn" aria-label="Display settings" aria-expanded="false" aria-controls="display-menu" title="Colour and light/dark"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+    </div>
+    <div id="display-menu" class="display-menu" role="group" aria-label="Display settings">
+      <div class="menu-label">Colour</div>
+      <div class="swatch-row" id="swatch-row" role="radiogroup" aria-label="Colour theme"></div>
+      <label class="theme-switch" aria-label="Light mode">
+        <input type="checkbox" id="theme-toggle" aria-label="Light mode" />
+        <span class="theme-switch-track"></span>
+        <span class="theme-switch-label" id="theme-label">Light mode</span>
+      </label>
     </div>
   </header>
 
@@ -560,14 +579,7 @@
       <div class="bracket-label" style="margin-top:20px"><span class="b">[</span> RIPPLE FEED — LAST HOUR <span class="b">]</span></div>
       <div id="ripple-container"><!-- populated by renderRippleFeed() --></div>
 
-      <div class="bracket-label" style="margin-top:28px"><span class="b">[</span> DISPLAY <span class="b">]</span></div>
-      <div class="swatch-row" id="swatch-row" role="radiogroup" aria-label="Colour theme"></div>
       <div class="device-row">
-        <label class="theme-switch" aria-label="Toggle light mode">
-          <input type="checkbox" id="theme-toggle" aria-label="Light mode" />
-          <span class="theme-switch-track"></span>
-          <span class="theme-switch-label" id="theme-label">Light</span>
-        </label>
         <button class="btn btn-secondary btn-sm" onclick="logout()">Log out</button>
       </div>
     </section>
@@ -1179,13 +1191,13 @@ let icMappingStale = false; // true after a failed refresh: the date is then an 
 /** Restores the last known mapping so the in-game date keeps working without signal. */
 function loadCachedIcMapping() {
   const c = cacheGet('icmapping');
-  if (c && c.data && !c.data.error) icMapping = c.data;
+  if (c && c.data && !c.data.error && c.data.icAnchorDatetime && c.data.oocAnchorDatetime) icMapping = c.data;
 }
 
 async function loadIcMapping() {
   try {
     const m = await apiGet('icMapping', {});
-    if (!m || m.error) throw new Error('No mapping');
+    if (!m || m.error || !m.icAnchorDatetime || !m.oocAnchorDatetime) throw new Error('No mapping');
     icMapping = m;
     icMappingStale = false;
     cacheSet('icmapping', m);
@@ -1206,9 +1218,10 @@ function computeIcClient(oocIso) {
 }
 
 function renderIcBanners() {
-  const label = icMapping
-    ? 'In-game date: ' + formatTime(computeIcClient(new Date().toISOString())) + (icMappingStale ? ' · offline estimate' : '')
-    : 'In-game date: unavailable until you have had signal once';
+  let label = 'In-game date: unavailable until you have had signal once';
+  try {
+    if (icMapping) label = 'In-game date: ' + formatTime(computeIcClient(new Date().toISOString())) + (icMappingStale ? ' · offline estimate' : '');
+  } catch (err) { /* an odd mapping must not break the screen */ }
   const home = document.getElementById('ic-date-banner');
   const newScreen = document.getElementById('ic-date-banner-new');
   if (home) home.textContent = label;
@@ -1781,15 +1794,28 @@ function exportCSV() {
 /* ================================================================
    13. THEME TOGGLE
    ================================================================ */
-/* Accent colours: [accent, accent-dim, accent-muted] for dark and for light mode.
-   The light values are darker so text and white button labels stay readable. */
+/* Colour themes. Each has a full palette for dark and for light mode: the accent AND the
+   page, surface and border tints follow it, so the whole app changes colour, not just the buttons.
+   Every text/background pair was checked for at least 4.5:1 contrast. */
 const ACCENTS = {
-  blue:    { label: 'Blue',    dark: ['#3aa0ff', '#1a3a52', '#0f2a3d'], light: ['#1560c4', '#cfe3f7', '#dbeaf9'] },
-  green:   { label: 'Green',   dark: ['#55d66b', '#1c4a26', '#12301a'], light: ['#176a32', '#cfe9d6', '#dcf0e1'] },
-  orange:  { label: 'Orange',  dark: ['#ff9a3c', '#5a3a14', '#3a2610'], light: ['#a34a06', '#f6dcc0', '#fbe8d3'] },
-  magenta: { label: 'Magenta', dark: ['#ff5ccf', '#5a1f4a', '#3a1430'], light: ['#b01c7c', '#f3cfe6', '#f9dcee'] },
-  red:     { label: 'Red',     dark: ['#ff5252', '#5a1c1c', '#3a1212'], light: ['#b71c1c', '#f4cccc', '#f9dada'] },
-  purple:  { label: 'Purple',  dark: ['#b18cff', '#3b2a66', '#261a48'], light: ['#6d3fc7', '#dccff4', '#e8defa'] },
+  blue: { label: 'Blue',
+    dark:  { accent: '#3aa0ff', dim: '#1a3a52', muted: '#0f2a3d', bg: '#0a1314', surface: '#101c1e', surface2: '#142a2e', border: '#203b41', text: '#d6ecf0', textMuted: '#7ba0a7' },
+    light: { accent: '#1560c4', dim: '#cfe3f7', muted: '#dbeaf9', bg: '#eff4f5', surface: '#ffffff', surface2: '#e4ebec', border: '#b6ced3', text: '#0b1f22', textMuted: '#466267' } },
+  green: { label: 'Green',
+    dark:  { accent: '#55d66b', dim: '#1c4a26', muted: '#12301a', bg: '#0a140e', surface: '#101e15', surface2: '#142e1d', border: '#20412b', text: '#d6f0df', textMuted: '#78a587' },
+    light: { accent: '#176a32', dim: '#cfe9d6', muted: '#dcf0e1', bg: '#eff5f1', surface: '#ffffff', surface2: '#e4ece7', border: '#b6d3bf', text: '#0b2213', textMuted: '#466751' } },
+  orange: { label: 'Orange',
+    dark:  { accent: '#ff9a3c', dim: '#5a3a14', muted: '#3a2610', bg: '#140f0a', surface: '#1e1610', surface2: '#2e2014', border: '#412f20', text: '#f0e2d6', textMuted: '#a9927e' },
+    light: { accent: '#a34a06', dim: '#f6dcc0', muted: '#fbe8d3', bg: '#f5f2ef', surface: '#ffffff', surface2: '#ece8e4', border: '#d3c3b6', text: '#22160b', textMuted: '#6d5b4a' } },
+  magenta: { label: 'Magenta',
+    dark:  { accent: '#ff5ccf', dim: '#5a1f4a', muted: '#3a1430', bg: '#140a11', surface: '#1e1019', surface2: '#2e1426', border: '#412036', text: '#f0d6e7', textMuted: '#ad85a0' },
+    light: { accent: '#b01c7c', dim: '#f3cfe6', muted: '#f9dcee', bg: '#f5eff3', surface: '#ffffff', surface2: '#ece4ea', border: '#d3b6c9', text: '#220b1b', textMuted: '#76516a' } },
+  red: { label: 'Red',
+    dark:  { accent: '#ff5252', dim: '#5a1c1c', muted: '#3a1212', bg: '#140a0b', surface: '#1e1011', surface2: '#2e1416', border: '#412023', text: '#f0d6d8', textMuted: '#ad8588' },
+    light: { accent: '#b71c1c', dim: '#f4cccc', muted: '#f9dada', bg: '#f5eff0', surface: '#ffffff', surface2: '#ece4e4', border: '#d3b6b8', text: '#220b0d', textMuted: '#795356' } },
+  purple: { label: 'Purple',
+    dark:  { accent: '#b18cff', dim: '#3b2a66', muted: '#261a48', bg: '#0f0a14', surface: '#16101e', surface2: '#20142e', border: '#2f2041', text: '#e2d6f0', textMuted: '#9885ad' },
+    light: { accent: '#6d3fc7', dim: '#dccff4', muted: '#e8defa', bg: '#f2eff5', surface: '#ffffff', surface2: '#e8e4ec', border: '#c3b6d3', text: '#160b22', textMuted: '#67557c' } },
 };
 let currentTheme = 'dark';
 let currentAccent = 'blue';
@@ -1804,11 +1830,19 @@ function applyColors() {
   const mode = currentTheme === 'light' ? 'light' : 'dark';
   const c = (ACCENTS[currentAccent] || ACCENTS.blue)[mode];
   const st = document.body.style;
-  st.setProperty('--accent', c[0]);
-  st.setProperty('--accent-dim', c[1]);
-  st.setProperty('--accent-muted', c[2]);
+  st.setProperty('--accent', c.accent);
+  st.setProperty('--accent-dim', c.dim);
+  st.setProperty('--accent-muted', c.muted);
   st.setProperty('--on-accent', mode === 'light' ? '#ffffff' : '#04141c');
+  st.setProperty('--bg', c.bg);
+  st.setProperty('--surface', c.surface);
+  st.setProperty('--surface-2', c.surface2);
+  st.setProperty('--border', c.border);
+  st.setProperty('--text', c.text);
+  st.setProperty('--text-muted', c.textMuted);
   document.body.setAttribute('data-accent', currentAccent);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', c.bg);
   renderSwatches();
 }
 
@@ -1823,26 +1857,58 @@ function renderSwatches() {
   const row = document.getElementById('swatch-row');
   if (!row) return;
   const mode = currentTheme === 'light' ? 'light' : 'dark';
-  row.innerHTML = '';
-  Object.keys(ACCENTS).forEach(name => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'swatch';
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', name === currentAccent ? 'true' : 'false');
-    b.setAttribute('aria-label', ACCENTS[name].label);
-    b.title = ACCENTS[name].label;
-    b.innerHTML = '<span class="swatch-dot" style="background:' + ACCENTS[name][mode][0] + '"></span>';
-    b.onclick = () => applyAccent(name);
-    row.appendChild(b);
+  const names = Object.keys(ACCENTS);
+  if (row.children.length !== names.length) {
+    row.innerHTML = '';
+    names.forEach(name => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'swatch';
+      b.dataset.name = name;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-label', ACCENTS[name].label);
+      b.title = ACCENTS[name].label;
+      b.innerHTML = '<span class="swatch-dot"></span>';
+      b.onclick = () => applyAccent(name);
+      row.appendChild(b);
+    });
+  }
+  // Update in place, so a tapped swatch keeps keyboard focus.
+  [...row.children].forEach(b => {
+    b.setAttribute('aria-checked', b.dataset.name === currentAccent ? 'true' : 'false');
+    b.firstChild.style.background = ACCENTS[b.dataset.name][mode].accent;
   });
 }
+
+/* Display menu (top right): colour theme and light/dark. */
+function setDisplayMenu(open, returnFocus) {
+  const menu = document.getElementById('display-menu');
+  const btn = document.getElementById('display-btn');
+  menu.classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    const first = menu.querySelector('.swatch[aria-checked="true"]') || menu.querySelector('button');
+    if (first) first.focus();
+  } else if (returnFocus) {
+    btn.focus();
+  }
+}
+document.getElementById('display-btn').addEventListener('click', () => {
+  setDisplayMenu(!document.getElementById('display-menu').classList.contains('open'), false);
+});
+document.addEventListener('click', e => {
+  const menu = document.getElementById('display-menu');
+  if (menu.classList.contains('open') && !menu.contains(e.target) && !document.getElementById('display-btn').contains(e.target)) setDisplayMenu(false, false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('display-menu').classList.contains('open')) setDisplayMenu(false, true);
+});
 
 function applyTheme(theme) {
   currentTheme = theme;
   document.body.setAttribute('data-theme', theme);
   document.getElementById('theme-toggle').checked = theme === 'light';
-  document.getElementById('theme-label').textContent = theme === 'light' ? 'Dark' : 'Light';
+  
   saveTheme(theme);
   applyColors();
 }
