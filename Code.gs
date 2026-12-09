@@ -103,7 +103,7 @@ SEARCH_LOG: {
   },
   DROPPY_CONTENT: {
     name: 'DroppyContent',
-    // type: behaviour | neglect | quote | affection | feed | push | play | rest | whisperprompt
+    // type: behaviour | neglect | quote | affection | feed | push | snack | full | play | rest | whisperprompt
     // text may contain [name] (replaced by Droppy's name); emoticon is optional (e.g. ^_^)
     columns: ['type', 'text', 'emoticon'],
   },

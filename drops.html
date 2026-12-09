@@ -517,8 +517,8 @@
   .droppy-quote { min-height: 2.6em; text-align: center; font-size: 0.85rem; color: var(--text); margin: 4px 0 10px; }
   .droppy-stats { font-family: var(--font-mono); font-size: 0.78rem; margin-bottom: 12px; white-space: pre; overflow-x: auto; }
   .droppy-badges { min-height: 1.2em; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--danger); margin-bottom: 8px; }
-  .droppy-actions { display: flex; gap: 8px; }
-  .droppy-actions .btn { flex: 1; padding-left: 6px; padding-right: 6px; }
+  .droppy-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .droppy-actions .btn { flex: 1 1 45%; padding-left: 6px; padding-right: 6px; }
   .droppy-log { font-size: 0.78rem; color: var(--text-muted); max-height: 220px; overflow-y: auto; border: 1px solid var(--border); padding: 8px 10px; margin-bottom: var(--gap); }
   .droppy-log div { padding: 2px 0; }
   .droppy-log .t { color: var(--accent); margin-right: 6px; }
@@ -763,11 +763,12 @@
         <div class="droppy-badges" id="droppy-badges"></div>
         <div class="droppy-stats" id="droppy-stats" role="img" aria-label=""></div>
         <div class="droppy-actions">
-          <button class="btn btn-secondary btn-sm" onclick="navigateTo('new')">Feed: new drop</button>
+          <button class="btn btn-secondary btn-sm" onclick="droppyAction('snack')">Snack</button>
+          <button class="btn btn-secondary btn-sm" onclick="navigateTo('new')">Feed data</button>
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('play')">Play</button>
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('rest')">Rest</button>
         </div>
-        <div class="droppy-hint">Droppy eats the drops you save and push. Left alone, it gets hungry, tired and low.</div>
+        <div class="droppy-hint">Droppy likes data best: every drop you save or push is a proper meal. A snack fills it up a little, but it is only a snack. Left alone, Droppy gets hungry, tired and low.</div>
       </div>
 
       <div class="field">
@@ -2373,7 +2374,9 @@ const DROPPY_FACE_OPACITY = { thriving: 1, ok: 0.85, struggling: 0.65, urgent: 0
 const DROPPY_MOOD_LABELS = { thriving: 'OPTIMAL', ok: 'STABLE', struggling: 'NEEDS ATTENTION', urgent: 'CRITICAL' };
 const DROPPY_EMOTES = { thriving: ['^_^'], ok: ['-_-'], struggling: ['u_u'], urgent: ['x_x'] };
 const DROPPY_EMOTE_MIN_MS = 1500;
-const DROPPY_ACTIONS = { play: { mood: 20, energy: -10, food: -5 }, rest: { energy: 25, food: -5 } };
+// A snack is easy food: a small meal that does nothing for mood. Real drops (DROPPY_FEED) feed far more.
+const DROPPY_SNACK_FULL_ABOVE = 95;   // above this Droppy refuses more snacks
+const DROPPY_ACTIONS = { snack: { food: 8 }, play: { mood: 20, energy: -10, food: -5 }, rest: { energy: 25, food: -5 } };
 const DROPPY_FEED = { save: { food: 18, mood: 4 }, push: { food: 14, mood: 6 } };
 
 let droppy = null;               // loaded per callsign in droppyLoad()
@@ -2387,6 +2390,8 @@ const DROPPY_POOLS_DEFAULT = {
   quote:     ['the lake keeps everything it is given', 'something is moving under the surface', 'every drop remembers where it fell', 'the water is listening tonight'],
   affection: ['[name] bobs against your thumb', '[name] wobbles happily', '[name] shimmers for a moment'],
   feed:      ['a fresh drop dissolves into [name]'],
+  snack:     ['[name] nibbles a loose pixel and looks unimpressed', '[name] sips a bit of static'],
+  full:      ['[name] is full and wants something better than a snack'],
   push:      ['the lake takes your drop and [name] drinks the ripple'],
   play:      ['[name] chases its own ripple'],
   rest:      ['[name] settles flat and still'],
@@ -2512,6 +2517,10 @@ function droppyAffection() {
 function droppyAction(kind) {
   const fx = DROPPY_ACTIONS[kind];
   droppyDecay();
+  if (kind === 'snack' && droppy.stats.food > DROPPY_SNACK_FULL_ABOVE) {
+    droppySay(droppyPick('full'), false);   // no effect when already full
+    return;
+  }
   Object.keys(fx).forEach(k => { droppy.stats[k] = clampPercent(droppy.stats[k] + fx[k]); });
   droppySay(droppyPick(kind), false);
   droppyRestartIdle();
