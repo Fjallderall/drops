@@ -163,6 +163,12 @@
   .picker-row input { width: 18px; height: 18px; }
   .tile.clickable { cursor: pointer; }
   .tile.clickable:hover { border-color: var(--accent); }
+  /* ── Droppy (the lake's pet) ── */
+  .droppy-box { text-align: center; padding: 6px 0 2px; }
+  .droppy-face { font-family: var(--font-mono); white-space: pre; font-size: 1.6rem; line-height: 1.15; color: var(--accent); transition: opacity 0.6s; }
+  .droppy-box.urgent .droppy-face, .droppy-box.urgent .droppy-mood { color: #ff6b6b; }
+  .droppy-mood { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-top: 6px; }
+  .droppy-line { font-size: 0.95rem; margin-top: 8px; min-height: 2.6em; }
 </style>
 </head>
 <body>
@@ -200,6 +206,12 @@
       <div id="stream-tiles" class="tiles"></div>
       <div class="panel-title">[ Current waves ]</div>
       <div id="uplink-container"></div>
+      <div class="panel-title" style="margin-top:20px">[ Droppy ]</div>
+      <div id="droppy-box" class="droppy-box" role="status">
+        <div class="droppy-face" id="droppy-face"></div>
+        <div class="droppy-mood" id="droppy-mood"></div>
+        <div class="droppy-line" id="droppy-line"></div>
+      </div>
     </div>
   </main>
 
@@ -333,6 +345,7 @@ async function refreshDashboard() {
     await renderStreamTiles();
     await renderOverviewTiles(recent.results || []);
     await renderUplinks();
+    await renderDroppy(recent.results || []);
 
     document.getElementById('ic-date-header').textContent = icMapping && icMapping.icNow
       ? 'Date: ' + formatIcFull(icMapping.icNow)
@@ -471,6 +484,33 @@ async function openStreamDrops(topic) {
 
 function closeStreamDrops() {
   document.getElementById('stream-drops-overlay').classList.remove('open');
+}
+
+/* Droppy: the lake's pet. Its mood follows how many drops arrived in the last hour;
+   it repeats whispers that players sent to it. */
+let droppyWhisperIdx = 0;
+async function renderDroppy(recentItems) {
+  const n = (recentItems || []).length;
+  const tier = n >= 5 ? 'thriving' : n >= 2 ? 'ok' : n >= 1 ? 'struggling' : 'urgent';
+  const emote = { thriving: '^_^', ok: '-_-', struggling: 'u_u', urgent: 'x_x' }[tier];
+  const labels = { thriving: 'Well fed', ok: 'Stable', struggling: 'Getting hungry', urgent: 'Starving. Nobody has dropped anything for an hour.' };
+  document.getElementById('droppy-face').textContent = '    .\n   / \\\n  /   \\\n | ' + emote + ' |\n  \\___/';
+  document.getElementById('droppy-face').style.opacity = { thriving: 1, ok: 0.85, struggling: 0.65, urgent: 0.5 }[tier];
+  document.getElementById('droppy-box').classList.toggle('urgent', tier === 'urgent');
+  document.getElementById('droppy-mood').textContent = labels[tier];
+  let line = '';
+  try {
+    const data = await apiGet('droppyContent', {});
+    const whispers = (data && data.whispers) || [];
+    if (whispers.length) {
+      const w = whispers[droppyWhisperIdx++ % whispers.length];
+      line = '"' + w.text + '"';
+    } else {
+      const q = data && data.content && data.content.quote;
+      if (q && q.length) line = '"' + q[droppyWhisperIdx++ % q.length].text.replace(/\[name\]/gi, 'Droppy') + '"';
+    }
+  } catch (err) {}
+  document.getElementById('droppy-line').textContent = line;
 }
 
 async function renderUplinks() {
