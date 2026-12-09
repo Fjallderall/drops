@@ -514,6 +514,7 @@
   .droppy-mood { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--text-muted); text-align: right; }
   .droppy-face { display: block; width: 100%; background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.15; white-space: pre; text-align: center; cursor: pointer; padding: 6px 0; min-height: 44px; transition: opacity 0.4s; }
   .droppy-panel.droppy-urgent .droppy-face { color: var(--danger); }
+  .droppy-reaction { min-height: 1.6em; text-align: center; font-size: 1.1rem; color: var(--accent); }
   .droppy-quote { min-height: 2.6em; text-align: center; font-size: 0.85rem; color: var(--text); margin: 4px 0 10px; }
   .droppy-stats { font-family: var(--font-mono); font-size: 0.78rem; margin-bottom: 12px; white-space: pre; overflow-x: auto; }
   .droppy-badges { min-height: 1.2em; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--danger); margin-bottom: 8px; }
@@ -759,6 +760,7 @@
           <div class="droppy-mood" id="droppy-mood" aria-live="polite"></div>
         </div>
         <button class="droppy-face" id="droppy-face" onclick="droppyAffection()" aria-label="Pet Droppy"></button>
+        <div class="droppy-reaction" id="droppy-reaction" aria-hidden="true"></div>
         <div class="droppy-quote" id="droppy-quote" aria-live="polite"></div>
         <div class="droppy-badges" id="droppy-badges"></div>
         <div class="droppy-stats" id="droppy-stats" role="img" aria-label=""></div>
@@ -2381,7 +2383,7 @@ const DROPPY_FEED = { save: { food: 18, mood: 4 }, push: { food: 14, mood: 6 } }
 
 let droppy = null;               // loaded per callsign in droppyLoad()
 let droppyWhispers = [];
-let droppyIdleTimer = null, droppyBlinkTimer = null, droppyEmoteLockedUntil = 0, droppyEmotePending = null, droppyEmoteSpecific = false;
+let droppyIdleTimer = null, droppyBlinkTimer = null, droppyEmoteLockedUntil = 0, droppyEmotePending = null;
 let droppyLastTap = 0;
 
 const DROPPY_POOLS_DEFAULT = {
@@ -2456,9 +2458,11 @@ function droppyDrawFace(emote) {
   face.dataset.emote = e;
   face.textContent = '    .\n   / \\\n  /   \\\n | ' + e + ' |\n  \\___/';
 }
+/* The face inside the drop always shows Droppy's mood. An emoticon from the Sheet
+   (often a long kaomoji) does not fit in there, so it appears as a reaction under the face. */
 function droppyApplyEmote(emoticon) {
-  droppyEmoteSpecific = !!emoticon;
-  droppyDrawFace(emoticon || droppyEmoteFor(droppyTier()));
+  const reaction = document.getElementById('droppy-reaction');
+  if (reaction) reaction.textContent = emoticon || '';
   droppyEmoteLockedUntil = Date.now() + DROPPY_EMOTE_MIN_MS;
 }
 function droppySetEmote(emoticon) {
@@ -2480,8 +2484,8 @@ function droppyRender() {
   const face = document.getElementById('droppy-face');
   face.style.opacity = DROPPY_FACE_OPACITY[tier];
   face.setAttribute('aria-label', 'Pet ' + droppy.name + '. Mood: ' + DROPPY_MOOD_LABELS[tier].toLowerCase());
-  if (!face.dataset.emote || (!droppyEmoteSpecific && face.dataset.tier !== tier)) droppyDrawFace(droppyEmoteFor(tier));
-  else if (!droppyEmoteSpecific) droppyDrawFace(face.dataset.emote);
+  if (!face.dataset.emote || face.dataset.tier !== tier) droppyDrawFace(droppyEmoteFor(tier));
+  else droppyDrawFace(face.dataset.emote);
   face.dataset.tier = tier;
   document.getElementById('droppy-quote').textContent = droppy.quote ? '"' + droppy.quote + '"' : '';
   const defs = [['FOOD   ', 'food'], ['ENERGY ', 'energy'], ['MOOD   ', 'mood']];
@@ -2606,12 +2610,11 @@ function droppyIdleTick() {
 }
 function droppyRestartIdle() { clearInterval(droppyIdleTimer); droppyIdleTimer = setInterval(droppyIdleTick, 20000); }
 function droppyBlink() {
-  if (droppyEmoteSpecific) return;
   const face = document.getElementById('droppy-face');
   if (!face) return;
   const current = face.dataset.emote;
   droppyDrawFace('-_-');
-  setTimeout(() => { if (!droppyEmoteSpecific) droppyDrawFace(current); }, 220);
+  setTimeout(() => droppyDrawFace(current), 220);
 }
 function droppyRenderHome() {
   const el = document.getElementById('droppy-home');
