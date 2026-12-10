@@ -30,11 +30,11 @@
 - `Code.gs` `doPost` routes `markDropDeleted` to `handleMarkDropDeleted_`. **Needs a redeploy.**
 - Notes are stored per callsign: `drops_notes_v2_<callsign lower case>` (`notesStorageKey`). On login `migrateLegacyNotes` moves that callsign's notes out of the old shared `drops_notes_v1` list (matched on author, case-insensitive); other callsigns' notes stay in the old list until they log in; it is removed when empty. `freshStorage` is now per callsign. One edge: a legacy list that was an empty `[]` counts as fresh, so the first reconcile for that callsign is skipped; `markDropDeleted` now covers deletions anyway.
 - Settings menu: the Reset note no longer mentions the Sheet (only "the datalake"); same in the reset confirmation. New "About" button next to "Show tutorial" opens the same About screen as the footer (`openAboutFromSettings`).
-- Service worker cache bumped to `drops-shell-v4`.
+- Service worker cache bumped to `drops-shell-v5`.
 
 ## Latest changes (10-12-2026)
 - Settings menu has "Reset app on this device": clears all `drops_*` localStorage, caches and the service worker, then reloads; nothing is sent to or removed from the Sheet.
-- Tutorial: 5-step card (Home, New, Dive, Lakes, Droppy) after the IC warning at the first login per callsign; restart with "Show tutorial" in Settings; Skip/Esc end it (`TUTORIAL_STEPS`, `drops_tutorial_seen_v1_<callsign>`).
+- Tutorial: 6-step card (Home, New, Dive, Lakes, Droppy, More info: points to the About screen) after the IC warning at the first login per callsign; restart with "Show tutorial" in Settings; Skip/Esc end it (`TUTORIAL_STEPS`, `drops_tutorial_seen_v1_<callsign>`).
 - Footer "⌁ drops" (bottom of every screen) opens the About screen (`openAbout`/`closeAbout`, same screen as the old hidden devnotes, still reachable by tapping the login mark five times). Its heading is now "OFFGAME - ABOUT THIS APP".
 - In-game banner shows the date only (dd-mm-yyyy). Explanatory UI text was trimmed; Restore only reads the public Drops sheet (pushed drops), never PrivateMirror.
 - Whispers are renamed to dumps everywhere (Sheet tab `DroppyDumps`, action `droppyDump`, type `dumpprompt`, stream `dump`).
