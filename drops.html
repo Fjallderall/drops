@@ -389,6 +389,19 @@
   .makers-mark { text-align: center; font-size: 0.75rem; color: var(--border); padding: 16px 0 4px; user-select: none; letter-spacing: 0.06em; }
 
 /* ── Toast ── */
+  /* ── Tutorial: a card above the navigation bar; the tab it talks about is outlined ── */
+  #tutorial-card {
+    display: none; position: fixed; left: var(--gap); right: var(--gap);
+    bottom: calc(var(--nav-height) + 40px); z-index: 92;
+    background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius);
+    padding: 14px 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+  }
+  #tutorial-card.open { display: block; }
+  .tutorial-step { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+  .tutorial-title { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 2px 0 6px; }
+  #tutorial-text { font-size: 0.88rem; line-height: 1.5; margin-bottom: 12px; }
+  .tutorial-buttons { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .nav-btn.tutorial-highlight { outline: 2px solid var(--accent); outline-offset: -3px; }
   #toast {
     position: fixed; left: var(--gap); right: var(--gap);
     bottom: calc(var(--nav-height) + 14px); z-index: 90;
@@ -454,6 +467,7 @@
   .menu-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px; }
   .display-menu .swatch-row { margin-bottom: 6px; gap: 0; flex-wrap: nowrap; }
   .display-menu .theme-switch { padding: 8px 0; }
+  .tutorial-restart { margin-top: 10px; padding-left: 0; }
   .privacy-heading { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
   .privacy-label { display: flex; align-items: flex-start; gap: 10px; text-transform: none; letter-spacing: 0; font-size: 0.85rem; color: var(--text); font-weight: 400; margin: 0; min-height: 44px; cursor: pointer; }
   .privacy-label input { width: 22px; height: 22px; min-height: 0; flex: none; margin-top: 1px; accent-color: var(--accent); }
@@ -581,6 +595,7 @@
         <span>Private drops can be stolen IC (organisers can read them)</span>
       </label>
       <p class="privacy-note" id="share-private-note"></p>
+      <button class="btn btn-ghost btn-sm tutorial-restart" onclick="startTutorialFromSettings()">Show tutorial</button>
     </div>
   </header>
 
@@ -784,12 +799,12 @@
       </div>
 
       <div class="field">
-        <label for="droppy-whisper">Whisper to Droppy</label>
-        <input type="text" id="droppy-whisper" maxlength="144" placeholder="Something for the lake to carry..." oninput="droppyWhisperCount()" />
-        <div class="droppy-hint"><span id="droppy-whisper-count">144</span> left · Whispers are dropped into the lake as well, signed with Droppy's name and your callsign.</div>
+        <label for="droppy-dump">Dump into the lake</label>
+        <input type="text" id="droppy-dump" maxlength="144" placeholder="Dump anything here..." oninput="droppyDumpCount()" />
+        <div class="droppy-hint"><span id="droppy-dump-count">144</span> left · Dumps end up in the lake too, signed with Droppy's name and your callsign.</div>
       </div>
-      <button class="btn btn-secondary" id="droppy-whisper-send" onclick="droppySendWhisper()">Send whisper</button>
-      <div id="droppy-whisper-status" class="status-bar" style="margin-top:var(--gap)"></div>
+      <button class="btn btn-secondary" id="droppy-dump-send" onclick="droppySendDump()">Dump</button>
+      <div id="droppy-dump-status" class="status-bar" style="margin-top:var(--gap)"></div>
 
       <div class="section-heading">Droppy's log</div>
       <div class="droppy-log" id="droppy-log"></div>
@@ -861,6 +876,16 @@
     </section>
 
   </main>
+
+  <div id="tutorial-card" role="dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-text">
+    <div class="tutorial-step" id="tutorial-step"></div>
+    <div class="tutorial-title" id="tutorial-title"></div>
+    <p id="tutorial-text"></p>
+    <div class="tutorial-buttons">
+      <button class="btn btn-ghost btn-sm" onclick="endTutorial()">Skip</button>
+      <button class="btn btn-primary btn-sm" id="tutorial-next" onclick="nextTutorialStep()">Next</button>
+    </div>
+  </div>
 
   <nav id="bottom-nav" style="display:none" aria-label="Main navigation">
     <button class="nav-btn active" data-screen="home" onclick="navigateTo('home')">
@@ -1025,6 +1050,7 @@ function enterApp(username) {
   navigateTo('home');
   flushPushQueue();
   askForPrivateDropConsentIfNeeded();
+  if (readShareChoice() !== null && !hasSeenTutorial()) startTutorial();
 }
 
 /** A reload keeps you signed in, as long as the access code has not changed. */
@@ -1042,6 +1068,7 @@ function logout() {
     try { localStorage.removeItem(STORAGE_KEY_SESSION); } catch (err) {}
     if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
     droppyClose(); droppy = null;
+    tutorialIndex = -1; document.getElementById('tutorial-card').classList.remove('open');
     resetFormFields();
     state.username = '';
     state.notes = [];
@@ -1464,7 +1491,7 @@ function askForPrivateDropConsentIfNeeded() {
     'Heads up: this is an IC app with IC information, and it can be stolen IC. ' +
     'Drops you keep private are copied to where the organisers can read them, as part of the game. ' +
     'You can switch that off in Settings (top right).',
-    () => setSharePrivateDrops(true),
+    () => { setSharePrivateDrops(true); if (!hasSeenTutorial()) startTutorial(); },
     { confirmLabel: 'Understood', confirmClass: 'btn-primary', hideCancel: true }
   );
 }
@@ -2450,10 +2477,68 @@ async function flushPushQueue() {
 }
 
 /* ================================================================
+   13b. TUTORIAL
+   A short walkthrough shown once per callsign after the first login
+   (after the IC warning). It can be started again from Settings.
+   ================================================================ */
+const STORAGE_KEY_TUTORIAL_SEEN = 'drops_tutorial_seen_v1_';
+
+const TUTORIAL_STEPS = [
+  { screen: 'home',   title: 'Home',   text: 'Broadcasts, and everything that dropped in the last hour. Settings are top right.' },
+  { screen: 'new',    title: 'New',    text: 'Write what you found and add streams so others can find it. Save keeps it in My Lake. Save & push drops it into the Public Lake.' },
+  { screen: 'dive',   title: 'Dive',   text: 'Search every drop that has been pushed. Leave the search empty to scroll through all of them.' },
+  { screen: 'lake',   title: 'Lakes',  text: 'My Lake holds your own drops. Pushed drops are listed under Public Lake. Edit or push from here.' },
+  { screen: 'droppy', title: 'Droppy', text: 'Feed it with your drops. Dump anything else into the lake from here.' },
+];
+let tutorialIndex = -1;   // -1 = not running
+
+function hasSeenTutorial() {
+  try { return localStorage.getItem(STORAGE_KEY_TUTORIAL_SEEN + state.username) === '1'; } catch (err) { return true; }
+}
+function markTutorialSeen() {
+  try { localStorage.setItem(STORAGE_KEY_TUTORIAL_SEEN + state.username, '1'); } catch (err) {}
+}
+
+function startTutorial() {
+  tutorialIndex = 0;
+  document.getElementById('tutorial-card').classList.add('open');
+  showTutorialStep();
+}
+function startTutorialFromSettings() {
+  setDisplayMenu(false, false);
+  startTutorial();
+}
+function showTutorialStep() {
+  const step = TUTORIAL_STEPS[tutorialIndex];
+  navigateTo(step.screen);
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('tutorial-highlight', btn.dataset.screen === step.screen));
+  document.getElementById('tutorial-step').textContent = (tutorialIndex + 1) + ' / ' + TUTORIAL_STEPS.length;
+  document.getElementById('tutorial-title').textContent = step.title;
+  document.getElementById('tutorial-text').textContent = step.text;
+  const isLast = tutorialIndex === TUTORIAL_STEPS.length - 1;
+  const next = document.getElementById('tutorial-next');
+  next.textContent = isLast ? 'Done' : 'Next';
+  next.focus();
+}
+function nextTutorialStep() {
+  if (tutorialIndex >= TUTORIAL_STEPS.length - 1) endTutorial();
+  else { tutorialIndex++; showTutorialStep(); }
+}
+/** Closes the card. Skipping and finishing both count as seen. */
+function endTutorial() {
+  const wasRunning = tutorialIndex >= 0;
+  tutorialIndex = -1;
+  document.getElementById('tutorial-card').classList.remove('open');
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('tutorial-highlight'));
+  if (wasRunning) { markTutorialSeen(); navigateTo('home'); }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && tutorialIndex >= 0) endTutorial(); });
+
+/* ================================================================
    14b. DROPPY (digital pet)
    Stats fall with real elapsed time, also while the app is closed.
    Saving and pushing real drops feeds it. Text pools can be replaced
-   from the Sheet (DroppyContent); whispers come from DroppyWhispers.
+   from the Sheet (DroppyContent); dumps come from DroppyDumps.
    ================================================================ */
 const STORAGE_KEY_DROPPY = 'drops_droppy_v1_';
 const DROPPY_DECAY_PER_HOUR = { food: 4, energy: 3, mood: 3.5 };
@@ -2467,7 +2552,7 @@ const DROPPY_ACTIONS = { snack: { food: 8 }, play: { mood: 20, energy: -10, food
 const DROPPY_FEED = { save: { food: 18, mood: 4 }, push: { food: 14, mood: 6 } };
 
 let droppy = null;               // loaded per callsign in droppyLoad()
-let droppyWhispers = [];
+let droppyDumps = [];
 let droppyIdleTimer = null, droppyBlinkTimer = null, droppyEmoteLockedUntil = 0, droppyEmotePending = null;
 let droppyLastTap = 0;
 
@@ -2482,7 +2567,7 @@ const DROPPY_POOLS_DEFAULT = {
   push:      ['the lake takes your drop and [name] drinks the ripple'],
   play:      ['[name] chases its own ripple'],
   rest:      ['[name] settles flat and still'],
-  whisperprompt: ['heard anything out there?', 'tell me something'],
+  dumpprompt: ['heard anything out there?', 'tell me something'],
 };
 let droppyPools = JSON.parse(JSON.stringify(DROPPY_POOLS_DEFAULT));
 
@@ -2537,10 +2622,12 @@ function droppyTier() {
 function droppyApplyContent(c) {
   if (!c || typeof c !== 'object') return;
   const content = c.content || {};
+  if (content.whisperprompt && !content.dumpprompt) content.dumpprompt = content.whisperprompt;   // old type name
   Object.keys(DROPPY_POOLS_DEFAULT).forEach(k => {
     if (Array.isArray(content[k]) && content[k].length) droppyPools[k] = content[k];
   });
-  if (Array.isArray(c.whispers)) droppyWhispers = c.whispers;
+  const dumpsFromServer = c.dumps || c.whispers;   // 'whispers' = older deployments
+  if (Array.isArray(dumpsFromServer)) droppyDumps = dumpsFromServer;
 }
 async function droppyFetchContent() {
   try {
@@ -2674,27 +2761,27 @@ function droppyRenameKey(ev) {
   else if (ev.key === 'Escape') { ev.preventDefault(); document.getElementById('droppy-name-input').value = droppy.name; droppySaveName(); }
 }
 
-/* ── Whispers ── */
-function droppyWhisperCount() {
-  document.getElementById('droppy-whisper-count').textContent = 144 - document.getElementById('droppy-whisper').value.length;
+/* ── Dumps: text thrown into the lake, signed with Droppy's name and the callsign ── */
+function droppyDumpCount() {
+  document.getElementById('droppy-dump-count').textContent = 144 - document.getElementById('droppy-dump').value.length;
 }
-async function droppySendWhisper() {
-  const input = document.getElementById('droppy-whisper');
-  const btn = document.getElementById('droppy-whisper-send');
+async function droppySendDump() {
+  const input = document.getElementById('droppy-dump');
+  const btn = document.getElementById('droppy-dump-send');
   const text = input.value.trim().slice(0, 144);
   if (!text) return;
   btn.disabled = true;
   try {
-    const data = await apiPost('droppyWhisper', { author: state.username, text, name: droppy.name });
-    if (data.error) { showStatus('droppy-whisper-status', 'error', data.error); }
+    const data = await apiPost('droppyDump', { author: state.username, text, name: droppy.name });
+    if (data.error) { showStatus('droppy-dump-status', 'error', data.error); }
     else {
-      input.value = ''; droppyWhisperCount();
-      showStatus('droppy-whisper-status', 'success', 'Whisper dropped into the lake.');
-      droppyLog('You whisper something to ' + droppy.name + '. It carries it into the lake.');
+      input.value = ''; droppyDumpCount();
+      showStatus('droppy-dump-status', 'success', 'Dumped into the lake.');
+      droppyLog('You dump something into the lake. ' + droppy.name + ' watches it sink.');
       droppyPersist(); droppyRender();
     }
   } catch (err) {
-    showStatus('droppy-whisper-status', 'error', 'No signal. Your text is still in the field, try again later.');
+    showStatus('droppy-dump-status', 'error', 'No signal. Your text is still in the field, try again later.');
   } finally { btn.disabled = false; }
 }
 
@@ -2705,13 +2792,13 @@ function droppyIdleTick() {
   const roll = Math.random();
   if (roll < 0.3) droppySay(droppyPick(tier === 'urgent' || tier === 'struggling' ? 'neglect' : 'behaviour'), false);
   else if (roll < 0.45) droppySay(droppyPick('quote'), true);
-  else if (roll < 0.55 && droppyWhispers.length) {
-    const w = droppyWhispers[Math.floor(Math.random() * droppyWhispers.length)];
+  else if (roll < 0.55 && droppyDumps.length) {
+    const w = droppyDumps[Math.floor(Math.random() * droppyDumps.length)];
     const text = typeof w === 'string' ? w : w.text;
     const from = (typeof w === 'object' && w.name) ? ' from ' + w.name : '';
-    droppyLog('Whisper' + from + ': "' + text + '"');
+    droppyLog('Dump' + from + ': "' + text + '"');
     droppy.quote = text; droppyPersist(); droppyRender(); droppySetEmote(null);
-  } else if (roll < 0.65) droppySay(droppyPick('whisperprompt'), true);
+  } else if (roll < 0.65) droppySay(droppyPick('dumpprompt'), true);
   else droppyRender();
 }
 function droppyRestartIdle() { clearInterval(droppyIdleTimer); droppyIdleTimer = setInterval(droppyIdleTick, 20000); }

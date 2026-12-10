@@ -103,13 +103,13 @@ SEARCH_LOG: {
   },
   DROPPY_CONTENT: {
     name: 'DroppyContent',
-    // type: behaviour | neglect | quote | affection | feed | push | snack | full | play | rest | whisperprompt
+    // type: behaviour | neglect | quote | affection | feed | push | snack | full | play | rest | dumpprompt
     // text may contain [name] (replaced by Droppy's name); emoticon is optional (e.g. ^_^)
     columns: ['type', 'text', 'emoticon'],
   },
-  DROPPY_WHISPERS: {
-    name: 'DroppyWhispers',
-    // author is the callsign, name is Droppy's name. Players see them as "NAME - callsign". Set hidden to yes to remove a whisper.
+  DROPPY_DUMPS: {
+    name: 'DroppyDumps',
+    // author is the callsign, name is Droppy's name. Players see them as "NAME - callsign". Set hidden to yes to remove a dump.
     columns: ['timestamp', 'author', 'text', 'name', 'hidden'],
   },
   PRIVATE_MIRROR: {
@@ -222,8 +222,8 @@ function doPost(e) {
       case 'dismissMirrorEntry':
         result = handleDismissMirrorEntry_(body);
         break;  
-      case 'droppyWhisper':
-        result = handleDroppyWhisper_(body);
+      case 'droppyDump':
+        result = handleDroppyDump_(body);
         break;
       case 'setIgnoredSources':
         result = handleSetIgnoredSources_(body);
@@ -911,10 +911,10 @@ const realSearches = searches.filter(s => String(s.ignored).toLowerCase() !== 'y
 
 
 // ----------------------------------------------------------------
-// DROPPY (digital pet) — shared text pools and player whispers
+// DROPPY (digital pet) — shared text pools and player dumps
 // ----------------------------------------------------------------
 
-/** Public: text pools from DroppyContent plus the latest visible whispers (text and pet name only). */
+/** Public: text pools from DroppyContent plus the latest visible dumps (text and pet name only). */
 function handleDroppyContent_() {
   const content = {};
   readSheetAsObjects_(SHEETS.DROPPY_CONTENT).forEach(r => {
@@ -923,46 +923,46 @@ function handleDroppyContent_() {
     if (!type || !text) return;
     (content[type] = content[type] || []).push({ text: text, emoticon: String(r.emoticon || '').trim() });
   });
-  const whispers = readSheetAsObjects_(SHEETS.DROPPY_WHISPERS)
+  const dumps = readSheetAsObjects_(SHEETS.DROPPY_DUMPS)
     .filter(r => String(r.hidden).toLowerCase() !== 'yes' && String(r.text || '').trim())
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
     .slice(0, 40)
-    .map(r => ({ text: String(r.text), name: droppyWhisperSignature_(r.name, r.author), timestamp: r.timestamp }));
-  return { content: content, whispers: whispers };
+    .map(r => ({ text: String(r.text), name: droppyDumpSignature_(r.name, r.author), timestamp: r.timestamp }));
+  return { content: content, dumps: dumps };
 }
 
-/** How a whisper is signed everywhere: "[name of pet] - [name of logged in character]". */
-function droppyWhisperSignature_(petName, callsign) {
+/** How a dump is signed everywhere: "[name of pet] - [name of logged in character]". */
+function droppyDumpSignature_(petName, callsign) {
   const pet = String(petName || '').trim() || 'DROPPY';
   return pet + ' - ' + String(callsign || '').trim();
 }
 
 /**
- * Stores a whisper (max 144 characters, one per author per 30 seconds).
- * A whisper is also dropped into the datalake as a normal drop (stream "whisper"),
+ * Stores a dump (max 144 characters, one per author per 30 seconds).
+ * A dump is also dropped into the datalake as a normal drop (stream "dump"),
  * signed with the pet's name and the callsign, so it shows up in Dive for everyone.
  */
-function handleDroppyWhisper_(body) {
+function handleDroppyDump_(body) {
   const text = String(body.text || '').trim().slice(0, 144);
   const author = String(body.author || '').trim().slice(0, 60);
-  if (!text) return { error: 'Empty whisper.' };
+  if (!text) return { error: 'Empty dump.' };
   if (!author) return { error: 'Missing author.' };
-  const rows = readSheetAsObjects_(SHEETS.DROPPY_WHISPERS);
+  const rows = readSheetAsObjects_(SHEETS.DROPPY_DUMPS);
   const now = Date.now();
   for (let i = rows.length - 1; i >= 0 && i >= rows.length - 50; i--) {
     if (rows[i].author === author && now - new Date(rows[i].timestamp).getTime() < 30000) {
-      return { error: 'Wait a moment before whispering again.' };
+      return { error: 'Wait a moment before dumping again.' };
     }
   }
   const petName = String(body.name || '').slice(0, 16);
-  getSheet_(SHEETS.DROPPY_WHISPERS).appendRow(sanitizeRow_([
+  getSheet_(SHEETS.DROPPY_DUMPS).appendRow(sanitizeRow_([
     new Date().toISOString(), author, text, petName, '',
   ]));
   handlePushDrop_({
-    author: droppyWhisperSignature_(petName, author),
-    title: 'Whisper',
+    author: droppyDumpSignature_(petName, author),
+    title: 'Dump',
     content: text,
-    streams: 'whisper',
+    streams: 'dump',
     source: 'droppy',
   });
   return { ok: true };

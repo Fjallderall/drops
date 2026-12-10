@@ -113,9 +113,9 @@ rest	[name] fades to a soft glow and snores in ripples
 rest	nap time. Wake me when it rains	
 rest	[name] sinks to the bottom for a proper sleep	
 rest	[name] listens to the pipes hum and drops off	♫
-whisperprompt	heard anything out there?	
-whisperprompt	tell me something	
-whisperprompt	there is room in the lake for one more secret	
-whisperprompt	whisper it. The water will carry it	
-whisperprompt	did anyone say anything interesting today?	
-whisperprompt	I am all ears. Well, all surface	(◔‿◔)
+dumpprompt	heard anything out there?	
+dumpprompt	tell me something	
+dumpprompt	there is room in the lake for one more secret	
+dumpprompt	dump it. The water will carry it	
+dumpprompt	did anyone say anything interesting today?	
+dumpprompt	I am all ears. Well, all surface	(◔‿◔)
