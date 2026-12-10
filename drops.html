@@ -462,11 +462,13 @@
     display: none; position: absolute; top: 100%; right: var(--gap); margin-top: 6px; z-index: 30; width: 292px;
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 12px 14px 8px; box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+    max-height: calc(100vh - 80px); overflow-y: auto;
   }
   .display-menu.open { display: block; }
   .menu-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px; }
   .display-menu .swatch-row { margin-bottom: 6px; gap: 0; flex-wrap: nowrap; }
   .display-menu .theme-switch { padding: 8px 0; }
+  .settings-name-input { width: 100%; text-transform: uppercase; margin-top: 4px; }
   .tutorial-restart { margin-top: 10px; padding-left: 0; }
   .menu-button-row { display: flex; flex-wrap: wrap; column-gap: 20px; }
   .privacy-heading { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
@@ -590,6 +592,8 @@
         <span class="theme-switch-track"></span>
         <span class="theme-switch-label" id="theme-label">Light mode</span>
       </label>
+      <div class="menu-label privacy-heading">Droppy</div>
+      <input type="text" id="settings-droppy-name" class="settings-name-input" maxlength="16" autocomplete="off" aria-label="Droppy's name" onchange="droppySetNameFromSettings(this)" />
       <div class="menu-label privacy-heading">Privacy</div>
       <p class="privacy-note" id="privacy-note"></p>
       <label class="privacy-label" for="privacy-agree-toggle">
@@ -2191,6 +2195,7 @@ function setDisplayMenu(open, returnFocus) {
   menu.classList.toggle('open', open);
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (open) {
+    if (droppy) document.getElementById('settings-droppy-name').value = droppy.name;
     const first = menu.querySelector('.swatch[aria-checked="true"]') || menu.querySelector('button');
     if (first) first.focus();
   } else if (returnFocus) {
@@ -2867,16 +2872,29 @@ function droppyStartRename() {
   document.getElementById('droppy-name').style.display = 'none';
   input.style.display = ''; input.value = droppy.name; input.focus(); input.select();
 }
+/** Gives Droppy a new name (upper case, at most 16 characters). An empty name changes nothing.
+    Used by the Droppy tab and by the Settings menu. */
+function droppySetName(rawName) {
+  const name = String(rawName || '').trim().toUpperCase().slice(0, 16);
+  if (name) droppy.name = name;
+  droppyPersist();
+  droppyRender();
+  droppyRenderHome();
+}
 function droppySaveName() {
   const input = document.getElementById('droppy-name-input');
   if (input.style.display === 'none') return;
-  const val = input.value.trim().toUpperCase();
-  if (val) droppy.name = val.slice(0, 16);
+  droppySetName(input.value);
   input.style.display = 'none';
   const btn = document.getElementById('droppy-name');
-  btn.style.display = ''; btn.textContent = droppy.name;
-  droppyPersist();
+  btn.style.display = '';
   btn.focus();
+}
+/** The name field in Settings: saves on change and shows the cleaned-up name. */
+function droppySetNameFromSettings(input) {
+  droppySetName(input.value);
+  input.value = droppy.name;
+  showToast('Saved.');
 }
 function droppyRenameKey(ev) {
   if (ev.key === 'Enter') { ev.preventDefault(); droppySaveName(); }

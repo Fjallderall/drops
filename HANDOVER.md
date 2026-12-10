@@ -36,8 +36,9 @@
 - Wording: "callsign" is now "login" everywhere (UI texts, comments, code in `drops.html` and `Code.gs`); on the login screen "Access code" is now "Passcode". Storage keys and Sheet columns are unchanged.
 - About > Privacy no longer says only the organisers read the copies: it says other people can read them, and points questions and removal requests to Roos (same as the notice).
 - Licence changed from "public domain" to MIT: `LICENSE` added (holder: Fjallderall, the public name), About text and README updated. Not the same thing: MIT requires keeping the copyright notice and licence text; public domain (CC0/Unlicense) would not.
+- Settings menu has a "Droppy" name field next to the existing rename on the Droppy tab; both use `droppySetName` (upper case, max 16, empty = unchanged). The menu also scrolls when it is taller than the screen.
 - About screen rewritten to match the current app (tutorial incl. Lakes/Restore/Droppy, On this device, Privacy, Developer notes).
-- Service worker cache bumped to `drops-shell-v11`.
+- Service worker cache bumped to `drops-shell-v12`.
 
 ## Latest changes (10-12-2026)
 - Settings menu has "Reset app on this device": clears all `drops_*` localStorage, caches and the service worker, then reloads; nothing is sent to or removed from the Sheet.
