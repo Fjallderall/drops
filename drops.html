@@ -966,7 +966,7 @@
 
       <div class="help-section">
         <h2>Privacy</h2>
-        <p>Drops is an IC (in character) app and is not private. The checkbox "I
+        <p>Drops is an IC (in character) app and is not totally private. The checkbox "I
         have read this and agree" (also in Settings) only records that you read and
         agreed; if it is not marked, this does not mean your data is private. A drop
         you only saved stays on this device: nothing is sent until you push it. If you
@@ -1725,7 +1725,7 @@ function startHeartbeat() {
 const MIRROR_UNSENT_DROPS = false;
 const STORAGE_KEY_PRIVACY_SEEN   = 'drops_share_private_v1_';   // key name kept so existing players are not asked again
 const STORAGE_KEY_PRIVACY_AGREED = 'drops_privacy_agreed_v1_';
-const PRIVACY_NOTICE_TEXT = 'Entries in this app are IC and treated as such. (This app is not private.) OC questions or concerns? Ask Roos.';
+const PRIVACY_NOTICE_TEXT = 'Entries in this app are IC and treated as such. (This app is not totally private.) OC questions or concerns? Ask Roos.';
 
 function readPrivacyNoticeSeen() {
   try { return localStorage.getItem(STORAGE_KEY_PRIVACY_SEEN + state.username); } catch (err) { return null; }
