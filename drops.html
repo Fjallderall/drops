@@ -617,12 +617,12 @@
       <p class="login-sub">Field intel &amp; datalake access</p>
 
       <div class="field">
-        <label for="login-username">Callsign</label>
+        <label for="login-username">Login</label>
         <input type="text" id="login-username" placeholder="Your name or handle" autocomplete="off" />
       </div>
       <div class="field">
-        <label for="login-password">Access code</label>
-        <input type="password" id="login-password" placeholder="Shared event password" autocomplete="off" />
+        <label for="login-password">Passcode</label>
+        <input type="password" id="login-password" placeholder="Shared event passcode" autocomplete="off" />
       </div>
 
       <div id="login-status" class="status-bar"></div>
@@ -1050,11 +1050,11 @@ function handleLogin() {
   const password = document.getElementById('login-password').value;
 
   if (!username) {
-    showStatus('login-status', 'error', 'Enter a callsign.');
+    showStatus('login-status', 'error', 'Enter a login.');
     return;
   }
   if (password !== SHARED_PASSWORD) {
-    showStatus('login-status', 'error', 'Wrong access code.');
+    showStatus('login-status', 'error', 'Wrong passcode.');
     return;
   }
 
@@ -1087,7 +1087,7 @@ function enterApp(username) {
   if (hasSeenPrivacyNotice() && !hasSeenTutorial()) startTutorial();
 }
 
-/** A reload keeps you signed in, as long as the access code has not changed. */
+/** A reload keeps you signed in, as long as the passcode has not changed. */
 function readSession() {
   try {
     const sess = JSON.parse(localStorage.getItem(STORAGE_KEY_SESSION) || 'null');
