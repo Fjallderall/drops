@@ -3277,7 +3277,9 @@ async function droppySendDump() {
       input.value = ''; droppyDumpCount();
       showStatus('droppy-dump-status', 'success', 'Dripped into the lake.');
       droppyLog('You drip something into the lake. ' + droppy.name + ' watches it sink.');
-      droppyPersist(); droppyRender();
+      // A drip is a meal like a pushed drop (the status dashboard counts it too): it feeds DR0PPy,
+      // which logs a line, says it and plays the dive reaction with the snorkel.
+      droppyFeed('push', 'drip:' + Date.now());
     }
   } catch (err) {
     showStatus('droppy-dump-status', 'error', 'No signal. Your text is still in the field, try again later.');
