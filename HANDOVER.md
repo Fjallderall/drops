@@ -35,8 +35,9 @@
 - Players who had switched sharing off under the old switch are now mirrored again from their next save or edit (struck through); drops already on their device are not uploaded retroactively.
 - Wording: "callsign" is now "login" everywhere (UI texts, comments, code in `drops.html` and `Code.gs`); on the login screen "Access code" is now "Passcode". Storage keys and Sheet columns are unchanged.
 - About > Privacy no longer says only the organisers read the copies: it says other people can read them, and points questions and removal requests to Roos (same as the notice).
+- Licence changed from "public domain" to MIT: `LICENSE` added (holder: Fjallderall, the public name), About text and README updated. Not the same thing: MIT requires keeping the copyright notice and licence text; public domain (CC0/Unlicense) would not.
 - About screen rewritten to match the current app (tutorial incl. Lakes/Restore/Droppy, On this device, Privacy, Developer notes).
-- Service worker cache bumped to `drops-shell-v9`.
+- Service worker cache bumped to `drops-shell-v10`.
 
 ## Latest changes (10-12-2026)
 - Settings menu has "Reset app on this device": clears all `drops_*` localStorage, caches and the service worker, then reloads; nothing is sent to or removed from the Sheet.

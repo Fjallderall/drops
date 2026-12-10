@@ -24,3 +24,7 @@ After the first visit the participant app also opens offline (`sw.js`). It check
 - Drops stored on a phone belong to the address the app was opened from. A copy opened as a file and the hosted version do not share their local drops.
 - The shared password is only friction: it is visible in the page source. The admin key is checked server-side against a hash.
 - All pages carry `noindex`, so search engines should skip them, but anyone with the link can open them.
+
+## Licence
+
+MIT, see `LICENSE`.
