@@ -532,9 +532,9 @@
   .droppy-panel.droppy-urgent .droppy-name, .droppy-panel.droppy-urgent .droppy-mood { color: var(--danger); }
   .droppy-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .droppy-name { font-weight: 700; letter-spacing: 0.12em; color: var(--accent); font-size: 0.95rem; background: none; border: none; font-family: var(--font-ui); padding: 4px 0; min-height: 44px; cursor: pointer; text-align: left; }
-  .droppy-name-input { width: 11em; text-transform: uppercase; }
+  .droppy-name-input { width: 11em; }
   .droppy-mood { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--text-muted); text-align: right; }
-  .droppy-face { display: block; width: 100%; background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.15; white-space: pre; text-align: center; cursor: pointer; padding: 6px 0; min-height: 44px; transition: opacity 0.4s; }
+  .droppy-face { display: block; width: 100%; background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.15; text-align: center; cursor: pointer; padding: 6px 0; min-height: 44px; transition: opacity 0.4s; }
   .droppy-panel.droppy-urgent .droppy-face { color: var(--danger); }
   /* Reaction frame above the drop (like the emoticon frame of the Cyberrat in gewoven-notities).
      It is invisible while empty, but keeps its space so nothing jumps when a reaction appears. */
@@ -561,7 +561,7 @@
   .droppy-home-face { font-family: var(--font-mono); font-size: 1.15rem; color: var(--accent); white-space: pre; flex: none; }
   .droppy-home.droppy-urgent .droppy-home-face, .droppy-home.droppy-urgent .droppy-home-top { color: var(--danger); }
   .droppy-home-body { flex: 1; min-width: 0; }
-  .droppy-home-top { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+  .droppy-home-top { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--accent); font-weight: 700; }
   .droppy-home-line { font-size: 0.8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
@@ -2733,10 +2733,9 @@ let droppyPools = JSON.parse(JSON.stringify(DROPPY_POOLS_DEFAULT));
 function clampPercent(v) { return Math.max(0, Math.min(100, v)); }
 
 /** The pet's name until the player renames it. Devices that still hold the first default "DROPPY" are moved over on load. */
-// The pet's name is always stored in upper case (see droppySetName), so the default is too.
-const DROPPY_DEFAULT_NAME = 'DR0PPY';
+const DROPPY_DEFAULT_NAME = 'DR0PPy';
 // Earlier default names: a stored name that is exactly one of these becomes the current default.
-const DROPPY_OLD_DEFAULT_NAMES = ['DROPPY', 'DR-0-PPY'];
+const DROPPY_OLD_DEFAULT_NAMES = ['DROPPY', 'DR-0-PPY', 'DR0PPY'];
 function droppyLoad() {
   droppy = { name: DROPPY_DEFAULT_NAME, stats: { food: 80, energy: 80, mood: 80 }, lastChecked: Date.now(), log: [], quote: '', fedIds: [] };
   try {
@@ -2809,12 +2808,40 @@ function droppyPick(poolName) {
 
 /* ── Face and emoticon ── */
 function droppyEmoteFor(tier) { const p = DROPPY_EMOTES[tier]; return p[Math.floor(Math.random() * p.length)]; }
-function droppyDrawFace(emote) {
+/* DR0PPy's body: the drop from the event poster, drawn as SVG. The body takes the accent
+   colour (the danger colour when urgent, via the button's `color`), the eyes the page
+   background. The mood decides eyes and mouth; `eyesClosed` is the blink. */
+function droppyFaceSvg(tier, eyesClosed) {
+  const stroke = 'stroke="var(--text)"';
+  const ink = 'var(--bg)';
+  const eyes = eyesClosed
+    ? `<path d="M41 108q11-9 22 0M77 108q11-9 22 0" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round"/>`
+    : `<circle cx="52" cy="108" r="11" fill="${ink}"/><circle cx="88" cy="108" r="11" fill="${ink}"/>` +
+      (tier === 'urgent' ? '' : `<circle cx="56" cy="104" r="4" fill="var(--text)"/><circle cx="92" cy="104" r="4" fill="var(--text)"/>`);
+  const blush = (tier === 'thriving' || tier === 'ok')
+    ? '<ellipse cx="36" cy="126" rx="8" ry="5" fill="var(--text)" opacity="0.65"/><ellipse cx="104" cy="126" rx="8" ry="5" fill="var(--text)" opacity="0.65"/>' : '';
+  const mouths = {
+    thriving: 'M60 124q10 11 20 0',
+    ok: 'M62 128h16',
+    struggling: 'M60 132q10-9 20 0',
+    urgent: 'M58 132q4-8 8 0t8 0t8 0',
+  };
+  const mouth = `<path d="${mouths[tier] || mouths.ok}" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const sparkle = tier === 'thriving' ? '<path d="M124 28v16M116 36h16" stroke="var(--text)" stroke-width="4" stroke-linecap="round"/>' : '';
+  const sweat = tier === 'struggling' || tier === 'urgent' ? '<path d="M112 70c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14Z" fill="var(--text)" opacity="0.7"/>' : '';
+  return '<svg viewBox="0 0 140 160" width="120" height="137" aria-hidden="true" focusable="false" style="display:block;margin:0 auto">' +
+    `<path d="M70 8C70 8 22 66 22 104a48 48 0 0 0 96 0C118 66 70 8 70 8Z" fill="currentColor" ${stroke} stroke-width="4" stroke-linejoin="round"/>` +
+    '<path d="M44 92c0-12 6-24 14-34" fill="none" stroke="var(--text)" stroke-width="5" stroke-linecap="round" opacity="0.8"/>' +
+    eyes + blush + mouth + sparkle + sweat + '</svg>';
+}
+/* Draws the face for the current mood. `emote` is only remembered between redraws
+   (the emoticon of the old ASCII face); `eyesClosed` is true for the length of a blink. */
+function droppyDrawFace(emote, eyesClosed) {
   const face = document.getElementById('droppy-face');
   if (!face) return;
   const e = emote || (face.dataset.emote || droppyEmoteFor(droppyTier()));
   face.dataset.emote = e;
-  face.textContent = '    .\n   / \\\n  /   \\\n | ' + e + ' |\n  \\___/';
+  face.innerHTML = droppyFaceSvg(droppyTier(), !!eyesClosed);
 }
 /* The face inside the drop always shows Droppy's mood. An emoticon from the Sheet
    (often a long kaomoji) does not fit in there, so it appears in the frame above the drop.
@@ -2918,7 +2945,7 @@ function droppyStartRename() {
 /** Gives Droppy a new name (upper case, at most 16 characters). An empty name changes nothing.
     Used by the Droppy tab and by the Settings menu. */
 function droppySetName(rawName) {
-  const name = String(rawName || '').trim().toUpperCase().slice(0, 16);
+  const name = String(rawName || '').trim().slice(0, 16);
   if (name) droppy.name = name;
   droppyPersist();
   droppyRender();
@@ -2989,7 +3016,7 @@ function droppyBlink() {
   const face = document.getElementById('droppy-face');
   if (!face) return;
   const current = face.dataset.emote;
-  droppyDrawFace('-_-');
+  droppyDrawFace(current, true);
   setTimeout(() => droppyDrawFace(current), 220);
 }
 function droppyRenderHome() {
