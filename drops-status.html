@@ -76,6 +76,21 @@
     font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; min-height: 44px;
   }
 
+
+  /* Colour theme swatches (same look as the participant app). */
+  .display-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+  .swatch-row { display: flex; flex-wrap: nowrap; }
+  .swatch {
+    width: 44px; height: 44px; background: none; border: none; padding: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .swatch-dot {
+    width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent;
+    box-shadow: 0 0 0 2px transparent; transition: box-shadow 0.15s;
+  }
+  .swatch[aria-checked="true"] .swatch-dot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+
   main {
     flex: 1; overflow: hidden; display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px;
     padding: 24px 32px;
@@ -187,7 +202,10 @@
       <div class="sub" id="last-updated">Loading...</div>
       <div class="sub" id="ic-date-header">Date: —</div>
     </div>
-    <button id="theme-btn" onclick="toggleTheme()">Light mode</button>
+    <div class="display-controls">
+      <div class="swatch-row" id="swatch-row" role="radiogroup" aria-label="Colour theme"></div>
+      <button id="theme-btn" onclick="toggleTheme()">Light mode</button>
+    </div>
   </header>
 
   <main>
@@ -309,22 +327,118 @@ async function apiGet(action, params) {
 /* ================================================================
    THEME
    ================================================================ */
-function toggleTheme() {
-  const isLight = document.body.getAttribute('data-theme') === 'light';
-  const next = isLight ? 'dark' : 'light';
-  document.body.setAttribute('data-theme', next);
-  document.getElementById('theme-btn').textContent = next === 'light' ? 'Dark mode' : 'Light mode';
-  localStorage.setItem('drops_status_theme', next);
+/* Colour themes: the palettes are a copy of ACCENTS in drops.html (section 13); keep the
+   copies in sync. Colour and light/dark are remembered per page on this device. */
+const STORAGE_KEY_MODE = 'drops_status_theme';
+const STORAGE_KEY_ACCENT = 'drops_status_accent_v1';
+const ACCENTS = {
+  blue: { label: 'Blue',
+    dark:  { accent: '#3aa0ff', dim: '#1a3a52', muted: '#0f2a3d', bg: '#0a1314', surface: '#101c1e', surface2: '#142a2e', border: '#203b41', text: '#d6ecf0', textMuted: '#7ba0a7' },
+    light: { accent: '#1560c4', dim: '#cfe3f7', muted: '#dbeaf9', bg: '#eff4f5', surface: '#ffffff', surface2: '#e4ebec', border: '#b6ced3', text: '#0b1f22', textMuted: '#466267' } },
+  green: { label: 'Green',
+    dark:  { accent: '#55d66b', dim: '#1c4a26', muted: '#12301a', bg: '#0a140e', surface: '#101e15', surface2: '#142e1d', border: '#20412b', text: '#d6f0df', textMuted: '#78a587' },
+    light: { accent: '#176a32', dim: '#cfe9d6', muted: '#dcf0e1', bg: '#eff5f1', surface: '#ffffff', surface2: '#e4ece7', border: '#b6d3bf', text: '#0b2213', textMuted: '#466751' } },
+  orange: { label: 'Orange',
+    dark:  { accent: '#ff9a3c', dim: '#5a3a14', muted: '#3a2610', bg: '#140f0a', surface: '#1e1610', surface2: '#2e2014', border: '#412f20', text: '#f0e2d6', textMuted: '#a9927e' },
+    light: { accent: '#a34a06', dim: '#f6dcc0', muted: '#fbe8d3', bg: '#f5f2ef', surface: '#ffffff', surface2: '#ece8e4', border: '#d3c3b6', text: '#22160b', textMuted: '#6d5b4a' } },
+  magenta: { label: 'Magenta',
+    dark:  { accent: '#ff5ccf', dim: '#5a1f4a', muted: '#3a1430', bg: '#140a11', surface: '#1e1019', surface2: '#2e1426', border: '#412036', text: '#f0d6e7', textMuted: '#ad85a0' },
+    light: { accent: '#b01c7c', dim: '#f3cfe6', muted: '#f9dcee', bg: '#f5eff3', surface: '#ffffff', surface2: '#ece4ea', border: '#d3b6c9', text: '#220b1b', textMuted: '#76516a' } },
+  red: { label: 'Red',
+    dark:  { accent: '#ff5252', dim: '#5a1c1c', muted: '#3a1212', bg: '#140a0b', surface: '#1e1011', surface2: '#2e1416', border: '#412023', text: '#f0d6d8', textMuted: '#ad8588' },
+    light: { accent: '#b71c1c', dim: '#f4cccc', muted: '#f9dada', bg: '#f5eff0', surface: '#ffffff', surface2: '#ece4e4', border: '#d3b6b8', text: '#220b0d', textMuted: '#795356' } },
+  purple: { label: 'Purple',
+    dark:  { accent: '#b18cff', dim: '#3b2a66', muted: '#261a48', bg: '#0f0a14', surface: '#16101e', surface2: '#20142e', border: '#2f2041', text: '#e2d6f0', textMuted: '#9885ad' },
+    light: { accent: '#6d3fc7', dim: '#dccff4', muted: '#e8defa', bg: '#f2eff5', surface: '#ffffff', surface2: '#e8e4ec', border: '#c3b6d3', text: '#160b22', textMuted: '#67557c' } },
+};
+let currentMode = 'dark';
+let currentAccent = 'blue';
+
+/* Variables go on <html> and <body>: the page background is painted by <html>, and the
+   [data-theme="light"] rule in the stylesheet targets <body>. */
+function applyColors() {
+  const palette = (ACCENTS[currentAccent] || ACCENTS.blue)[currentMode];
+  [document.documentElement, document.body].forEach(element => {
+    const style = element.style;
+    style.setProperty('--accent', palette.accent);
+    style.setProperty('--accent-dim', palette.dim);
+    style.setProperty('--accent-muted', palette.muted);
+    style.setProperty('--on-accent', currentMode === 'light' ? '#ffffff' : '#04141c');
+    style.setProperty('--bg', palette.bg);
+    style.setProperty('--surface', palette.surface);
+    style.setProperty('--surface-2', palette.surface2);
+    style.setProperty('--border', palette.border);
+    style.setProperty('--text', palette.text);
+    style.setProperty('--text-muted', palette.textMuted);
+  });
+  document.body.setAttribute('data-theme', currentMode);
+  document.body.setAttribute('data-accent', currentAccent);
+  const modeButton = document.getElementById('theme-btn');
+  if (modeButton) modeButton.textContent = currentMode === 'light' ? 'Dark mode' : 'Light mode';
+  renderSwatches();
 }
+
+function applyAccent(name) {
+  if (!ACCENTS[name]) return;
+  currentAccent = name;
+  try { localStorage.setItem(STORAGE_KEY_ACCENT, name); } catch (err) {}
+  applyColors();
+}
+
+function toggleTheme() {
+  currentMode = currentMode === 'light' ? 'dark' : 'light';
+  try { localStorage.setItem(STORAGE_KEY_MODE, currentMode); } catch (err) {}
+  applyColors();
+}
+
+/* Builds the colour buttons once, then only updates them (so a tapped swatch keeps focus). */
+function renderSwatches() {
+  const row = document.getElementById('swatch-row');
+  if (!row) return;
+  const names = Object.keys(ACCENTS);
+  if (row.children.length !== names.length) {
+    row.innerHTML = '';
+    names.forEach(name => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'swatch';
+      button.dataset.name = name;
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-label', ACCENTS[name].label);
+      button.title = ACCENTS[name].label;
+      button.innerHTML = '<span class="swatch-dot"></span>';
+      button.onclick = () => applyAccent(name);
+      row.appendChild(button);
+    });
+  }
+  [...row.children].forEach(button => {
+    button.setAttribute('aria-checked', button.dataset.name === currentAccent ? 'true' : 'false');
+    button.firstChild.style.background = ACCENTS[button.dataset.name][currentMode].accent;
+  });
+}
+
 (function restoreTheme() {
-  const saved = localStorage.getItem('drops_status_theme') || 'dark';
-  document.body.setAttribute('data-theme', saved);
-  document.getElementById('theme-btn').textContent = saved === 'light' ? 'Dark mode' : 'Light mode';
+  let savedMode = 'dark', savedAccent = 'blue';
+  try {
+    savedMode = localStorage.getItem(STORAGE_KEY_MODE) || 'dark';
+    savedAccent = localStorage.getItem(STORAGE_KEY_ACCENT) || 'blue';
+  } catch (err) {}
+  currentMode = savedMode === 'light' ? 'light' : 'dark';
+  currentAccent = ACCENTS[savedAccent] ? savedAccent : 'blue';
+  applyColors();
 })();
 
 /* ================================================================
    DASHBOARD REFRESH
    ================================================================ */
+/* Clock time as 24-hour HH:MM, whatever the browser language. */
+function formatClockTime(date) {
+  return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+/* Time of the last successful refresh, so a failed refresh can say how old the data on screen is. */
+let lastSuccessfulRefreshTime = null;
+
 async function refreshDashboard() {
   if (!APPS_SCRIPT_URL) {
     document.getElementById('last-updated').textContent = 'Backend not configured — set APPS_SCRIPT_URL.';
@@ -351,11 +465,17 @@ async function refreshDashboard() {
       ? 'Date: ' + formatIcFull(icMapping.icNow)
       : 'Date: unavailable';
 
-    document.getElementById('last-updated').textContent = 'Last updated ' + new Date().toLocaleTimeString();
+    lastSuccessfulRefreshTime = new Date();
+    document.getElementById('last-updated').textContent = 'Last updated ' + formatClockTime(lastSuccessfulRefreshTime);
   } catch (err) {
-    document.getElementById('last-updated').textContent = 'Update failed — ' + err.message;
+    // The data already on screen stays; the status line says how old it is.
+    const lastUpdate = lastSuccessfulRefreshTime ? ' — showing data from ' + formatClockTime(lastSuccessfulRefreshTime) : '';
+    document.getElementById('last-updated').textContent = (navigator.onLine ? 'Update failed' : 'No connection') + lastUpdate;
   }
 }
+
+// Refresh as soon as the connection returns instead of waiting for the next timer tick.
+window.addEventListener('online', refreshDashboard);
 
 function renderRecent(items) {
   const container = document.getElementById('recent-container');

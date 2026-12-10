@@ -21,9 +21,19 @@
 ## Open items
 1. Mirror rows that were already wrongly marked deleted (before the fresh-storage guard) have `deletedAt` set in the PrivateMirror sheet; clearing that cell restores them in the admin view. Manual, Rose.
 2. Apps Script URL and the shared password are readable in the public page source (known, accepted).
-3. Not touched yet: `drops-admin.html` and `drops-status.html` have no colour themes and no offline handling.
+3. Done (see "Done in the third round"): colour themes in `drops-admin.html` and `drops-status.html`; offline line on the status dashboard. Admin has no offline handling on purpose.
 4. Clasp / GitHub Action to deploy `Code.gs` (see Latest changes); not decided.
 5. Rose still has to redeploy `Code.gs` (see below) and wipe the old `PrivateMirror` tab by hand.
+
+## Done in the third round (10-12-2026)
+- `drops-status.html` and `drops-admin.html` have the same six colour themes as the participant app, each with dark and light. A swatch row sits next to the light/dark button (admin: in the top bar, next to Refresh; admin now also has a light/dark button, it had none). Code: section "THEME" in each file; `ACCENTS` is a copy of the table in `drops.html` section 13, so a palette change must be made in all three files.
+- Colour and mode are stored per page, like the existing mode keys: `drops_status_accent_v1` / `drops_status_theme` and `drops_admin_accent_v1` / `drops_admin_theme`. They are deliberately not shared with `drops_accent_v1` (participant app), so a crew member's choice in the admin does not change the player app on the same device.
+- The variables are set on `<html>` and `<body>`: the page background is painted by `<html>`, and the stylesheet's `[data-theme="light"]` rule targets `<body>`.
+- Admin `.btn-primary` text uses `--on-accent` (dark on a dark theme, white on light), as in the participant app.
+- Status dashboard: a failed refresh keeps the data on screen and says "No connection - showing data from HH:MM" (or "Update failed - ...", when the device is online); it refreshes at once on the `online` event. Times on that line are now 24-hour.
+- Admin: no offline handling. Every action needs the Apps Script and already shows an error in its status bar; a cached copy of admin data would look current when it is not. A decision to reverse if wanted.
+- Tested in headless Chromium (1280 x 720, mocked backend): swatches, light/dark, reload persistence, no console errors, offline message and recovery. Not tested on the TV, on a phone, or on the real backend. Not checked: admin on a narrow phone (the top bar wraps).
+- `sw.js` unchanged: status and admin are still network-only.
 
 ## Done in the follow-up round (10-12-2026)
 - `Code.gs` `handlePushDrop_` is idempotent: if the `id` is already in the Drops sheet it answers `ok` with `duplicate: true` and the stored IC datetime and photo url, and writes nothing (helper `findDropById_`). A retried push no longer creates a second row. **Needs a redeploy.**
