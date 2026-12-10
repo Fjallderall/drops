@@ -66,6 +66,8 @@ Not tested: real phones (iOS Safari, Firefox for Android), the live backend, pho
 - Done (Rose gave the real folder URL, 10-12-2026): `PHOTO_FOLDER_ID` was missing its first 8 characters; fixed, deployed by the Action. Photo upload tested by Rose: works.
 - Done (Rose, 10-12-2026): `deletedAt` cells cleared.
 - No other apps push to this API yet (Rose, 10-12-2026). Any app added later must send `password` (see "Decisions and fifth round").
+- Tested by Rose on a real phone (10-12-2026): Add to Home Screen, opening offline, push queue after signal returns: works. Phone model and browser not recorded.
+- Not yet tested: the other phone platform (iOS Safari vs Firefox for Android), the TV or touch table, admin on a narrow phone.
 - Nothing else open.
 
 ## Reaction frame above the drop (10-12-2026)
