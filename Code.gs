@@ -119,6 +119,14 @@ SEARCH_LOG: {
 };
 
 /** Optional: folder ID (Google Drive) to store pushed photos. Leave blank to skip photo storage. */
+/**
+ * Copies of the drops players only saved (not pushed) go to the PrivateMirror sheet and show in the
+ * admin's Undertow tab. Switched OFF at Rose's request, so players have no reason to distrust the app:
+ * with false, mirrorDrop stores nothing, even when an old cached copy of the app still sends it.
+ * Rows that were stored earlier stay in the sheet until someone clears the tab.
+ */
+const MIRROR_UNSENT_DROPS = false;
+
 const PHOTO_FOLDER_ID = '1ZiN-w5-ICmIv1YGTtnMlBF0vLwKgra52';
 
 // ----------------------------------------------------------------
@@ -655,6 +663,7 @@ function upsertRowByHeaders_(sheet, valuesObj, idValue) {
  * place instead of duplicated, so edits and later pushes stay in sync.
  */
 function handleMirrorDrop_(body) {
+  if (!MIRROR_UNSENT_DROPS) return { ok: true, skipped: true };
   const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
   const now = new Date();
   const oocDatetime = body.datetime ? new Date(body.datetime) : now;

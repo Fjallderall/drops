@@ -968,7 +968,8 @@
         <h2>Privacy</h2>
         <p>Drops is an IC (in character) app and is not private. The checkbox "I
         have read this and agree" (also in Settings) only records that you read and
-        agreed; if it is not marked, this does not mean your data is private. If you
+        agreed; if it is not marked, this does not mean your data is private. A drop
+        you only saved stays on this device: nothing is sent until you push it. If you
         have off game questions or for requests to remove your data: ask Roos.</p>
       </div>
 
@@ -978,7 +979,7 @@
         (<code>drops.html</code>; <code>sw.js</code> and the manifest only add
         installing and an offline shell). Drafts, saved drops and settings live in
         <code>localStorage</code> on your device. What is sent to the backend: drops
-        you push, copies of your private drops (see Privacy), your login every few
+        you push, your login every few
         minutes while the app is open (so the crew can see who is online), your
         searches in Dive together with your login, and drips. Home, Dive, uplinks
         and DR0PPy fetch from the backend.</p>
@@ -1708,15 +1709,20 @@ function startHeartbeat() {
 }
 
 /* ── Privacy notice (IC warning) ──
-   The app is IC (in character): information in it can be stolen IC. Copies of the drops a player keeps
-   private are sent to the admin-only PrivateMirror sheet once the player has seen the notice at the
-   first login (per login) and pressed "Understood". Nothing is copied before that.
+   The app is IC (in character): information in it can be stolen IC. When MIRROR_UNSENT_DROPS is on, copies of the
+   drops a player keeps private are sent to the admin-only PrivateMirror sheet once the player has seen the notice
+   at the first login (per login) and pressed "Understood". Nothing is copied before that. It is off now.
    The notice has a checkbox "I have read this and agree". It switches nothing on or off: it is a record.
    The state goes to the Sheet (Sessions.consent, and a strike-through on that player's PrivateMirror
    rows when it is not marked) so players who did not agree can be asked about it. The same checkbox is
    in Settings. Stored per login on this device:
    - noticeSeen: '1' or '0' (both mean the notice was shown; '0' is left over from the old on/off switch)
    - agreed:     '1' or '0'; missing = use noticeSeen ('1' there meant Understood with sharing on). */
+/* Copies of unsent drops are switched OFF (Rose's decision: players should use the app, not distrust it).
+   While false, drops that are only saved stay on the device: nothing goes to the PrivateMirror sheet and
+   the deletion pings are not sent. The server has the same switch (MIRROR_UNSENT_DROPS in Code.gs);
+   set both to true, and SHOW_UNDERTOW in drops-admin.html, to bring it back. */
+const MIRROR_UNSENT_DROPS = false;
 const STORAGE_KEY_PRIVACY_SEEN   = 'drops_share_private_v1_';   // key name kept so existing players are not asked again
 const STORAGE_KEY_PRIVACY_AGREED = 'drops_privacy_agreed_v1_';
 const PRIVACY_NOTICE_TEXT = 'Entries in this app are IC and treated as such. (This app is not private.) OC questions or concerns? Ask Roos.';
@@ -1778,7 +1784,7 @@ function askForPrivateDropConsentIfNeeded() {
 /** Sends a copy of a note to the admin-only PrivateMirror sheet, but only for
     players who opted in. Never surfaces errors and never blocks saving or pushing. */
 async function syncMirror(note) {
-  if (!hasSeenPrivacyNotice()) return;
+  if (!MIRROR_UNSENT_DROPS || !hasSeenPrivacyNotice()) return;
   try {
     await apiPost('mirrorDrop', {
       id: note.id,
@@ -1800,7 +1806,7 @@ async function syncMirror(note) {
     deleted — a safety net for deletions whose direct ping never arrived. */
 async function syncDeletionReconcile() {
   // On a device that has never stored a drop, "nothing here" does not mean "all deleted".
-  if (state.freshStorage || !hasSeenPrivacyNotice()) return;
+  if (!MIRROR_UNSENT_DROPS || state.freshStorage || !hasSeenPrivacyNotice()) return;
   try {
     await apiPost('reconcileDeleted', {
       author: state.username,
@@ -1969,7 +1975,7 @@ function deleteDropConfirm() {
     const deletedId = currentDropId;
     state.notes = state.notes.filter(n => n.id !== deletedId);
     saveNotes();
-    if (hasSeenPrivacyNotice()) apiPost('markDropDeleted', { id: deletedId }).catch(() => {}); // best-effort, silent
+    if (MIRROR_UNSENT_DROPS && hasSeenPrivacyNotice()) apiPost('markDropDeleted', { id: deletedId }).catch(() => {}); // best-effort, silent
     navigateTo('lake');
   });
 }

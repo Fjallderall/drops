@@ -403,6 +403,11 @@ function showLoginStatus(kind, msg) {
 /* ================================================================
    VIEW SWITCHING
    ================================================================ */
+/* The Undertow tab (copies of drops players only saved) is hidden while Code.gs has
+   MIRROR_UNSENT_DROPS = false. Set this to true together with that switch to bring it back. */
+const SHOW_UNDERTOW = false;
+if (!SHOW_UNDERTOW) document.querySelector('.tab-btn[data-view="undertow"]').style.display = 'none';
+
 function setView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + name).classList.add('active');
