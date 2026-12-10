@@ -1,6 +1,7 @@
 # Drops: handover (10-12-2026)
 
 ## State
+- Status dashboard: DR0PPy walks (hops) left and right inside its box, rests, repeats; off with reduced motion.
 - DR0PPy tab hint and About no longer mention sleeping hours (behaviour unchanged).
 - Live as a website via GitHub Pages (`main` / root). Entry: `index.html` redirects to `drops.html`.
 - `drops.html` is still a standalone file (settings inline, no dependency on other files). Pages-only extras: `manifest.webmanifest`, icons, `sw.js` (offline shell, network-first).

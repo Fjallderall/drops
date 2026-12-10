@@ -179,12 +179,22 @@
   .tile.clickable { cursor: pointer; }
   .tile.clickable:hover { border-color: var(--accent); }
   /* ── Droppy (the lake's pet) ── */
-  .droppy-box { text-align: center; padding: 6px 0 2px; }
+  .droppy-box { text-align: center; padding: 16px 0 2px; }
   .droppy-face { color: var(--accent); transition: opacity 0.6s; }
+  .droppy-box { overflow: hidden; }
   .droppy-face svg { display: block; margin: 0 auto; width: min(190px, 46vw); height: auto; overflow: visible; }
   .droppy-body { transform-box: fill-box; transform-origin: 50% 100%; }
   @media (prefers-reduced-motion: no-preference) {
     .droppy-body { animation: droppy-breathe 4.5s ease-in-out infinite; }
+  }
+  /* Walking: the script moves .droppy-face sideways (transform transition) and adds .walking, which makes the
+     drop hop with a slight lean in the walking direction (--lean). Not used with reduced motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .droppy-face.walking svg { animation: droppy-hop 0.6s ease-in-out infinite; }
+  }
+  @keyframes droppy-hop {
+    0%, 100% { transform: translateY(0) rotate(var(--lean, 0deg)) scale(1.03, 0.97); }
+    50% { transform: translateY(-9px) rotate(var(--lean, 0deg)) scale(0.98, 1.03); }
   }
   @keyframes droppy-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, 0.98); } }
 
@@ -654,6 +664,40 @@ function droppyStatusSvg(tier) {
     eyes + cheeks + `<path d="${mouth}" ${line} stroke-width="4"/>` + sweat + '</g></svg>';
 }
 
+const DROPPY_HOP_MS = 600;          // must match the droppy-hop animation duration
+const DROPPY_WALK_PX_PER_S = 38;
+let droppyWalkStarted = false;
+/** DR0PPy wanders left and right inside its box: walk to a random spot (hopping), rest a few seconds, repeat.
+    Skipped when the system asks for reduced motion. */
+function startDroppyWalk() {
+  if (droppyWalkStarted) return;
+  droppyWalkStarted = true;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const face = document.getElementById('droppy-face');
+  const box = document.getElementById('droppy-box');
+  let x = 0;
+  function walkOnce() {
+    const svg = face.querySelector('svg');
+    const room = svg ? Math.max(0, (box.clientWidth - svg.getBoundingClientRect().width) / 2 - 8) : 0;
+    if (room < 12) { setTimeout(walkOnce, 3000); return; }
+    let target = (Math.random() * 2 - 1) * room;
+    if (Math.abs(target - x) < room * 0.4) target = x > 0 ? -room * (0.4 + Math.random() * 0.6) : room * (0.4 + Math.random() * 0.6);
+    const distance = Math.abs(target - x);
+    const hops = Math.max(2, Math.round((distance / DROPPY_WALK_PX_PER_S) * 1000 / DROPPY_HOP_MS));
+    const duration = hops * DROPPY_HOP_MS;
+    face.style.setProperty('--lean', (target > x ? 5 : -5) + 'deg');
+    face.style.transition = 'opacity 0.6s, transform ' + duration + 'ms linear';
+    face.classList.add('walking');
+    face.style.transform = 'translateX(' + Math.round(target) + 'px)';
+    x = target;
+    setTimeout(() => {
+      face.classList.remove('walking');
+      setTimeout(walkOnce, 2500 + Math.random() * 4500);
+    }, duration);
+  }
+  setTimeout(walkOnce, 1500);
+}
+
 async function renderDroppy(recentItems) {
   let content = null;
   try { content = await apiGet('droppyContent', {}); } catch (err) { /* offline or not deployed: no dumps */ }
@@ -669,6 +713,7 @@ async function renderDroppy(recentItems) {
   const labels = { thriving: 'Well fed', ok: 'Stable', struggling: 'Getting hungry', urgent: 'Starving. No drops or drips for an hour.' };
   const face = document.getElementById('droppy-face');
   face.innerHTML = droppyStatusSvg(tier);
+  startDroppyWalk();
   face.setAttribute('role', 'img');
   face.setAttribute('aria-label', 'DR0PPy: ' + labels[tier]);
   face.style.opacity = { thriving: 1, ok: 0.85, struggling: 0.65, urgent: 0.5 }[tier];
