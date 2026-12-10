@@ -99,7 +99,7 @@ SEARCH_LOG: {
   },
   SESSIONS: {
     name: 'Sessions',
-    columns: ['author', 'lastSeen', 'source'],
+    columns: ['author', 'lastSeen', 'source', 'consent'],  // consent: yes = privacy checkbox marked, no = not marked, empty = notice not shown yet
   },
   DROPPY_CONTENT: {
     name: 'DroppyContent',
@@ -587,11 +587,12 @@ function upsertRowByHeaders_(sheet, valuesObj, idValue) {
     for (let i = 1; i < data.length; i++) {
       if (data[i][idColIndex] === idValue) {
         sheet.getRange(i + 1, 1, 1, row.length).setValues([row]);
-        return;
+        return i + 1;
       }
     }
   }
   sheet.appendRow(row);
+  return sheet.getLastRow();
 }
 
 /**
@@ -607,7 +608,7 @@ function handleMirrorDrop_(body) {
   const oocDatetime = body.datetime ? new Date(body.datetime) : now;
   const icDatetime = computeIcDatetime_(oocDatetime);
 
-  upsertRowByHeaders_(sheet, {
+  const rowNumber = upsertRowByHeaders_(sheet, {
     id: body.id || '',
     author: body.author || '',
     datetime: oocDatetime.toISOString(),
@@ -622,12 +623,16 @@ function handleMirrorDrop_(body) {
     lastSynced: now.toISOString(),
   }, body.id);
 
+  // Rows of a player who did not mark the privacy checkbox are struck through, so the organisers can ask them about it.
+  const consent = normaliseConsent_(body.agreed);
+  if (consent) setStrikeThrough_(sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()), consent === 'no');
+
   return { ok: true };
 }
 
 /**
  * A player withdraws their consent: every PrivateMirror row of this author is deleted.
- * (Private drops are only mirrored when the player switched on "share my private drops".)
+ * No longer called by the app (the privacy switch was replaced by an agreement checkbox); kept for manual use.
  */
 function handleWithdrawMirror_(body) {
   const author = String(body.author || '').trim();
@@ -644,12 +649,51 @@ function handleWithdrawMirror_(body) {
   return { ok: true, removed: removed };
 }
 
+/** Consent marker from the app: 'yes' (checkbox marked), 'no' (notice seen, not marked) or '' (unknown / not asked yet). */
+function normaliseConsent_(value) {
+  const text = String(value || '').toLowerCase();
+  return (text === 'yes' || text === 'no') ? text : '';
+}
+
+function setStrikeThrough_(range, strike) {
+  range.setFontLine(strike ? 'line-through' : 'none');
+}
+
+/** Returns the column number (1-based) of a header in a sheet, adding the header at the end when it is missing.
+    Lets existing sheets get a new column without a manual edit. */
+function ensureColumn_(sheet, header) {
+  const lastColumn = Math.max(sheet.getLastColumn(), 1);
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0];
+  const existing = headers.indexOf(header);
+  if (existing !== -1) return existing + 1;
+  sheet.getRange(1, lastColumn + 1).setValue(header);
+  return lastColumn + 1;
+}
+
+/** Strikes through (or restores) every PrivateMirror row of this author. */
+function applyConsentToMirrorRows_(author, consent) {
+  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const authorCol = headers.indexOf('author');
+  if (authorCol === -1) return;
+  const authors = sheet.getRange(2, authorCol + 1, lastRow - 1, 1).getValues();
+  authors.forEach((row, index) => {
+    if (row[0] === author) setStrikeThrough_(sheet.getRange(index + 2, 1, 1, headers.length), consent === 'no');
+  });
+}
+
 /** Upserts a "still here" timestamp for this author — called on login and
     periodically while the app is open, so the admin panel can show who's
-    currently active. */
+    currently active. It also carries the privacy marker (Sessions.consent: yes / no / empty
+    before the notice was shown). When the marker changes, that player's PrivateMirror rows are
+    struck through or restored. */
 function handleHeartbeat_(body) {
   if (!body.author) return { error: 'Missing author' };
   const sheet = getSheet_(SHEETS.SESSIONS);
+  const consentCol = ensureColumn_(sheet, 'consent');
+  const consent = normaliseConsent_(body.agreed);
   const values = sheet.getDataRange().getValues();
   const now = new Date().toISOString();
   const row = sanitizeRow_([body.author, now, body.source || 'unknown']);
@@ -657,10 +701,19 @@ function handleHeartbeat_(body) {
   for (let i = 1; i < values.length; i++) {
     if (values[i][0] === body.author) {
       sheet.getRange(i + 1, 1, 1, row.length).setValues([row]);
+      const previousConsent = String(values[i][consentCol - 1] || '');
+      if (consent && consent !== previousConsent) {
+        sheet.getRange(i + 1, consentCol).setValue(consent);
+        applyConsentToMirrorRows_(body.author, consent);
+      }
       return { ok: true };
     }
   }
   sheet.appendRow(row);
+  if (consent) {
+    sheet.getRange(sheet.getLastRow(), consentCol).setValue(consent);
+    applyConsentToMirrorRows_(body.author, consent);
+  }
   return { ok: true };
 }
 

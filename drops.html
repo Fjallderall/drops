@@ -591,11 +591,11 @@
         <span class="theme-switch-label" id="theme-label">Light mode</span>
       </label>
       <div class="menu-label privacy-heading">Privacy</div>
-      <label class="privacy-label" for="share-private-toggle">
-        <input type="checkbox" id="share-private-toggle" onchange="setSharePrivateDrops(this.checked)" />
-        <span>Private drops are IC</span>
+      <p class="privacy-note" id="privacy-note"></p>
+      <label class="privacy-label" for="privacy-agree-toggle">
+        <input type="checkbox" id="privacy-agree-toggle" onchange="setPrivacyAgreement(this.checked)" />
+        <span>I have read this and agree</span>
       </label>
-      <p class="privacy-note" id="share-private-note"></p>
       <div class="menu-button-row">
         <button class="btn btn-ghost btn-sm tutorial-restart" onclick="startTutorialFromSettings()">Show tutorial</button>
         <button class="btn btn-ghost btn-sm tutorial-restart" onclick="openAboutFromSettings()">About</button>
@@ -937,6 +937,10 @@
 <div id="confirm-overlay">
   <div id="confirm-box">
     <p id="confirm-message"></p>
+    <label class="privacy-label" id="confirm-check-row" for="confirm-check" style="display:none">
+      <input type="checkbox" id="confirm-check" />
+      <span id="confirm-check-label"></span>
+    </label>
     <div class="action-row">
       <button class="btn btn-danger" id="confirm-yes">Confirm</button>
       <button class="btn btn-secondary" id="confirm-no" onclick="handleConfirmNo()">Cancel</button>
@@ -1065,8 +1069,7 @@ function enterApp(username) {
   state.username = username;
   loadNotes();
   droppyLoad();
-  renderSharePrivateSetting();
-  withdrawMirrorIfPending();
+  renderPrivacySetting();
   loadCachedIcMapping();
   syncDeletionReconcile();
   startHeartbeat();
@@ -1081,7 +1084,7 @@ function enterApp(username) {
   navigateTo('home');
   flushPushQueue();
   askForPrivateDropConsentIfNeeded();
-  if (readShareChoice() !== null && !hasSeenTutorial()) startTutorial();
+  if (hasSeenPrivacyNotice() && !hasSeenTutorial()) startTutorial();
 }
 
 /** A reload keeps you signed in, as long as the access code has not changed. */
@@ -1506,7 +1509,7 @@ function confirmClearForm() {
 let heartbeatInterval = null;
 
 function sendHeartbeat() {
-  apiPost('heartbeat', { author: state.username, source: 'drops' }).catch(() => {});
+  apiPost('heartbeat', { author: state.username, source: 'drops', agreed: privacyAgreementForServer() }).catch(() => {});
 }
 
 /** Starts the periodic "still here" ping — called once, right after login. */
@@ -1516,72 +1519,78 @@ function startHeartbeat() {
   heartbeatInterval = setInterval(sendHeartbeat, 2 * 60 * 1000); // every 2 minutes
 }
 
-/* ── Sharing private drops with the organisers (consent) ──
-   The app is IC (in character): information in it can be stolen IC. Copies of the drops a player
-   keeps private are sent to the admin-only PrivateMirror sheet, but only after the player has seen
-   the IC warning at the first login (per callsign) and pressed "Understood". Nothing is shared before
-   that. The choice can be changed at any time in Settings; switching off deletes the copies again.
-   Stored per callsign on this device: '1' = sharing on, '0' = switched off, missing = warning not seen yet. */
-const STORAGE_KEY_SHARE_PRIVATE = 'drops_share_private_v1_';
-const STORAGE_KEY_WITHDRAW_PENDING = 'drops_withdraw_mirror_v1_';   // '1' = copies still have to be deleted on the server
+/* ── Privacy notice (IC warning) ──
+   The app is IC (in character): information in it can be stolen IC. Copies of the drops a player keeps
+   private are sent to the admin-only PrivateMirror sheet once the player has seen the notice at the
+   first login (per callsign) and pressed "Understood". Nothing is copied before that.
+   The notice has a checkbox "I have read this and agree". It switches nothing on or off: it is a record.
+   The state goes to the Sheet (Sessions.consent, and a strike-through on that player's PrivateMirror
+   rows when it is not marked) so the organisers can ask players who did not agree. The same checkbox is
+   in Settings. Stored per callsign on this device:
+   - noticeSeen: '1' or '0' (both mean the notice was shown; '0' is left over from the old on/off switch)
+   - agreed:     '1' or '0'; missing = use noticeSeen ('1' there meant Understood with sharing on). */
+const STORAGE_KEY_PRIVACY_SEEN   = 'drops_share_private_v1_';   // key name kept so existing players are not asked again
+const STORAGE_KEY_PRIVACY_AGREED = 'drops_privacy_agreed_v1_';
+const PRIVACY_NOTICE_TEXT = 'Entries in this app are IC and treated as such. (This app is not private.) OC questions or concerns? Ask Roos.';
 
-function readShareChoice() {
-  try { return localStorage.getItem(STORAGE_KEY_SHARE_PRIVATE + state.username); } catch (err) { return null; }
+function readPrivacyNoticeSeen() {
+  try { return localStorage.getItem(STORAGE_KEY_PRIVACY_SEEN + state.username); } catch (err) { return null; }
 }
-function isSharingPrivateDrops() { return readShareChoice() === '1'; }
+function hasSeenPrivacyNotice() { return readPrivacyNoticeSeen() !== null; }
 
-function renderSharePrivateSetting() {
-  const on = isSharingPrivateDrops();
-  document.getElementById('share-private-toggle').checked = on;
-  document.getElementById('share-private-note').textContent = on
-    ? 'Entries in this app are IC and treated as such. (This app is not private.) OC questions or concerns? Ask Roos.'
-    : 'Your private drops stay on this device.';
-}
-
-/** Saves the player's choice. Agreeing shares what is already on this device; declining deletes shared copies. */
-async function setSharePrivateDrops(wantsToShare) {
+function hasAgreedToPrivacyNotice() {
   try {
-    localStorage.setItem(STORAGE_KEY_SHARE_PRIVATE + state.username, wantsToShare ? '1' : '0');
-    if (wantsToShare) localStorage.removeItem(STORAGE_KEY_WITHDRAW_PENDING + state.username);
-    else localStorage.setItem(STORAGE_KEY_WITHDRAW_PENDING + state.username, '1');
+    const stored = localStorage.getItem(STORAGE_KEY_PRIVACY_AGREED + state.username);
+    if (stored !== null) return stored === '1';
   } catch (err) {}
-  renderSharePrivateSetting();
-  if (wantsToShare) {
-    state.notes.forEach(note => syncMirror(note));
-    showToast('Saved.');
-  } else {
-    await withdrawMirrorIfPending();
-    showToast('Saved.');
-  }
+  return readPrivacyNoticeSeen() === '1';
 }
 
-/** In-character warning, shown once per callsign at the first login. "Understood" switches sharing on
-    (the player can switch it off in Settings). Closing the dialog some other way asks again next login. */
-function askForPrivateDropConsentIfNeeded() {
-  if (readShareChoice() !== null) return;
-  showConfirm(
-    'Entries in this app are IC and treated as such. (This app is not private.) ' +
-    'OC questions or concerns? Ask Roos.',
-    () => { setSharePrivateDrops(true); if (!hasSeenTutorial()) startTutorial(); },
-    { confirmLabel: 'Understood', confirmClass: 'btn-primary', hideCancel: true }
-  );
+/** What the backend is told: 'yes', 'no', or '' while the notice has not been shown yet. */
+function privacyAgreementForServer() {
+  if (!hasSeenPrivacyNotice()) return '';
+  return hasAgreedToPrivacyNotice() ? 'yes' : 'no';
 }
 
-/** Deletes this callsign's shared copies on the server. Retries later when offline. */
-async function withdrawMirrorIfPending() {
-  if (!state.username || isSharingPrivateDrops()) return;
-  const pendingKey = STORAGE_KEY_WITHDRAW_PENDING + state.username;
+function renderPrivacySetting() {
+  document.getElementById('privacy-note').textContent = PRIVACY_NOTICE_TEXT;
+  document.getElementById('privacy-agree-toggle').checked = hasAgreedToPrivacyNotice();
+}
+
+function storePrivacyChoice(agreed) {
   try {
-    if (localStorage.getItem(pendingKey) !== '1') return;
-    const data = await apiPost('withdrawMirror', { author: state.username });
-    if (data && !data.error) localStorage.removeItem(pendingKey);
-  } catch (err) { /* offline or backend not updated yet: stays pending and is tried again */ }
+    if (!hasSeenPrivacyNotice()) localStorage.setItem(STORAGE_KEY_PRIVACY_SEEN + state.username, '1');
+    localStorage.setItem(STORAGE_KEY_PRIVACY_AGREED + state.username, agreed ? '1' : '0');
+  } catch (err) {}
+  renderPrivacySetting();
+  sendHeartbeat();   // carries the marker to the Sheet right away
+}
+
+/** The checkbox in Settings. */
+function setPrivacyAgreement(agreed) {
+  storePrivacyChoice(agreed);
+  showToast('Saved.');
+}
+
+/** In-character notice, shown once per callsign at the first login. "Understood" works with the checkbox
+    marked or not; copying of private drops starts either way. Closing the dialog some other way asks again next login. */
+function askForPrivateDropConsentIfNeeded() {
+  if (hasSeenPrivacyNotice()) return;
+  showConfirm(
+    PRIVACY_NOTICE_TEXT,
+    (agreed) => {
+      storePrivacyChoice(agreed);
+      state.notes.forEach(note => syncMirror(note));   // what is already on this device
+      if (!hasSeenTutorial()) startTutorial();
+    },
+    { confirmLabel: 'Understood', confirmClass: 'btn-primary', hideCancel: true, checkboxLabel: 'I have read this and agree' }
+  );
 }
 
 /** Sends a copy of a note to the admin-only PrivateMirror sheet, but only for
     players who opted in. Never surfaces errors and never blocks saving or pushing. */
 async function syncMirror(note) {
-  if (!isSharingPrivateDrops()) return;
+  if (!hasSeenPrivacyNotice()) return;
   try {
     await apiPost('mirrorDrop', {
       id: note.id,
@@ -1593,6 +1602,7 @@ async function syncMirror(note) {
       template: note.template,
       pushed: note.pushed,
       source: 'drops',
+      agreed: privacyAgreementForServer(),
     });
   } catch (err) { /* intentionally silent */ }
 }
@@ -1602,7 +1612,7 @@ async function syncMirror(note) {
     deleted — a safety net for deletions whose direct ping never arrived. */
 async function syncDeletionReconcile() {
   // On a device that has never stored a drop, "nothing here" does not mean "all deleted".
-  if (state.freshStorage || !isSharingPrivateDrops()) return;
+  if (state.freshStorage || !hasSeenPrivacyNotice()) return;
   try {
     await apiPost('reconcileDeleted', {
       author: state.username,
@@ -1770,7 +1780,7 @@ function deleteDropConfirm() {
     const deletedId = currentDropId;
     state.notes = state.notes.filter(n => n.id !== deletedId);
     saveNotes();
-    if (isSharingPrivateDrops()) apiPost('markDropDeleted', { id: deletedId }).catch(() => {}); // best-effort, silent
+    if (hasSeenPrivacyNotice()) apiPost('markDropDeleted', { id: deletedId }).catch(() => {}); // best-effort, silent
     navigateTo('lake');
   });
 }
@@ -2287,6 +2297,10 @@ function showConfirm(message, onConfirm, options) {
   yesBtn.textContent = options.confirmLabel || 'Confirm';
   noBtn.textContent = options.cancelLabel || 'Cancel';
   noBtn.style.display = options.hideCancel ? 'none' : '';   // a notice with a single button
+  // Optional checkbox (options.checkboxLabel). Its state is passed to onConfirm as `checked`.
+  document.getElementById('confirm-check-row').style.display = options.checkboxLabel ? '' : 'none';
+  document.getElementById('confirm-check-label').textContent = options.checkboxLabel || '';
+  document.getElementById('confirm-check').checked = false;
   yesBtn.className = 'btn ' + (options.confirmClass || 'btn-danger');
   confirmCallback = onConfirm;
   cancelCallback = options.onCancel || null;
@@ -2308,8 +2322,9 @@ function handleConfirmNo() {
 }
 document.getElementById('confirm-yes').addEventListener('click', () => {
   const cb = confirmCallback;
+  const checked = document.getElementById('confirm-check').checked;
   closeConfirm();
-  if (typeof cb === 'function') cb();
+  if (typeof cb === 'function') cb(checked);
 });
 document.getElementById('confirm-overlay').addEventListener('click', function(e) { if (e.target === this) closeConfirm(); });
 
@@ -2525,7 +2540,6 @@ function updateQueueBadge() {
 }
 
 async function flushPushQueue() {
-  withdrawMirrorIfPending();   // retry a pending withdrawal of shared copies
   if (flushingQueue || !state.username || navigator.onLine === false) return;
   const queue = pendingNotes().filter(n => !pushInFlight.has(n.id));
   if (!queue.length) return;
