@@ -808,7 +808,7 @@
       <div class="field">
         <label for="droppy-dump">Dump into the lake</label>
         <input type="text" id="droppy-dump" maxlength="144" placeholder="Dump anything here..." oninput="droppyDumpCount()" />
-        <div class="droppy-hint"><span id="droppy-dump-count">144</span> left · Dumps end up in the lake too, signed with Droppy's name and your callsign.</div>
+        <div class="droppy-hint"><span id="droppy-dump-count">144</span> left · Dumps end up in the lake too, signed with Droppy's name and your login.</div>
       </div>
       <button class="btn btn-secondary" id="droppy-dump-send" onclick="droppySendDump()">Dump</button>
       <div id="droppy-dump-status" class="status-bar" style="margin-top:var(--gap)"></div>
@@ -831,49 +831,82 @@
       <div class="help-section">
         <h2>What is Drops?</h2>
         <p>Drops lets you jot down field notes ("drops"), tag them with streams
-        (topics), and push them to a shared datalake so other participants and
-        the crew can find them again. You can also dive (search) the datalake by
-        keyword or stream.</p>
+        (topics), and push them to the shared datalake so other participants and
+        the crew can find them again. You can dive (search) the whole datalake by
+        keyword or stream. Droppy, a small digital pet, lives on what you drop.</p>
       </div>
 
       <div class="help-section">
         <h2>Basic tutorial</h2>
-        <p><strong>1. New drop:</strong> tap "New" in the bottom nav, fill in a
-        title, content, and optional streams (type one and press comma), optionally
-        attach a photo, then "Save &amp; push" or "Save drop". A half-written drop is
-        kept on this device until you save or clear it.</p>
-        <p><strong>2. Push it:</strong> "Save &amp; push" sends it straight away. A
-        drop you only saved can be pushed from "Lakes". This sends it to the shared
-        Sheet — everyone diving afterward can find it. Without signal the drop is
-        queued and pushed automatically once you are back online.</p>
-        <p><strong>3. Dive:</strong> tap "Dive" in the bottom nav, type a search
-        term and/or tap streams to filter, then "Dive".</p>
-        <p><strong>4. Home:</strong> shows crew broadcasts ("Uplink") and the last
-        hour of datalake activity ("Ripple feed").</p>
+        <p><strong>1. New:</strong> fill in a title, content and optional streams
+        (type one and press comma), optionally attach a photo, then "Save &amp; push"
+        or "Save drop". A half-written drop is kept on this device until you save or
+        clear it.</p>
+        <p><strong>2. Push:</strong> "Save &amp; push" sends the drop to the Public
+        Lake straight away; everyone diving afterward can find it. A drop you only
+        saved stays in My Lake and can be pushed later from "Lakes". Without signal a
+        push is queued and sent automatically once you are back online.</p>
+        <p><strong>3. Dive:</strong> opens on the whole datalake, newest first; keep
+        scrolling for more. Type a search term and/or tap streams to narrow it down.</p>
+        <p><strong>4. Lakes:</strong> My Lake holds your own drops, the Public Lake
+        the ones you pushed. Edit, push, delete or export a backup from here.
+        "Restore my pushed drops" brings back drops you pushed earlier if you are on a
+        new phone or browser (photos and drops you never pushed cannot come back).</p>
+        <p><strong>5. Home:</strong> crew broadcasts ("Uplink") and the last hour of
+        datalake activity ("Ripple feed").</p>
+        <p><strong>6. Droppy:</strong> feed it with your drops. Dump up to 144
+        characters into the lake from its tab; a dump is signed with Droppy's name
+        and your login, and that signature is public. Droppy sleeps between 2000 and
+        1100.</p>
+      </div>
+
+      <div class="help-section">
+        <h2>On this device</h2>
+        <p>You stay logged in after a reload until the passcode changes. Your drops,
+        draft and settings are stored per login on this device. Home, Dive and the
+        uplinks are saved while you have signal and shown from that saved copy when
+        you do not. Settings (the gear, top right) holds the colour theme, light or
+        dark mode, this About screen and "Reset app on this device", which clears
+        everything stored here without touching the datalake. Deleting a drop only
+        removes it from this device; a drop you pushed stays in the datalake.</p>
+      </div>
+
+      <div class="help-section">
+        <h2>Privacy</h2>
+        <p>Drops is an IC (in character) app and not private. Drops you keep to
+        yourself are copied to a sheet that only the organisers can read, once you
+        have seen the notice at your first login. The checkbox "I have read this and
+        agree" (also in Settings) only records that you read and agreed; the organisers
+        can see whether it is marked and may ask you about it if it is not. When you
+        delete a drop on your device, the organisers' copy is marked as deleted, not
+        erased. Requests to remove your data go to the organisers.</p>
       </div>
 
       <div class="help-section">
         <h2>Developer notes</h2>
-        <p>This is a single HTML file — no build step. All local data lives in
-        <code>localStorage</code>; nothing leaves the device until you tap
-        "Push" or "Dive" / view Home (which fetch from the shared
-        backend). The one exception is opt-in: players can choose to share
-        their private drops with the organisers (Settings menu, top right).</p>
-        <p>Backend: a Google Apps Script Web App (see <code>Code.gs</code>) backed
-        by a Google Sheet. It exposes a small JSON API — <code>doGet</code> for
-        reads (dive, recentDrops, rippleFeed, uplinks, statTopic) and
-        <code>doPost</code> for writes (pushDrop, logSearch). Admin-only routes
-        require a separate hashed admin key — see <code>drops-admin.html</code>.</p>
-        <p>Configure the backend URL and shared password below, under
+        <p>The app is a single HTML file, no build step, hosted as a static page
+        (<code>drops.html</code>; <code>sw.js</code> and the manifest only add
+        installing and an offline shell). Local data lives in
+        <code>localStorage</code>. Nothing leaves the device unless you push, dive,
+        open Home or Droppy (these fetch from the backend), or the privacy copy above
+        applies.</p>
+        <p>Backend: a Google Apps Script Web App (<code>Code.gs</code>) on top of a
+        Google Sheet, with a small JSON API: <code>doGet</code> for reads and
+        <code>doPost</code> for writes; see the file for the routes. Admin-only
+        routes need a separate hashed admin key and are used by
+        <code>drops-admin.html</code>. <code>drops-status.html</code> is a public
+        status dashboard.</p>
+        <p>The backend URL and the shared passcode are set under
         <code>=== OPERATOR CONFIGURATION ===</code> near the top of the
-        <code>&lt;script&gt;</code> block.</p>
+        <code>&lt;script&gt;</code> block. Both are readable in the page source: the
+        passcode keeps casual visitors out, it is not security.</p>
         <p>Security note: user-submitted text is sanitized server-side against
         spreadsheet formula injection (values starting with <code>=</code>,
         <code>+</code>, <code>-</code>, or <code>@</code> are escaped) before being
         written to the Sheet.</p>
         <p><strong>License:</strong> public domain / do whatever you want with it.
         Vibecoded by Roos with Claude and Gemini for Frontier LARP. No warranty,
-        offered as-is — please be kind to whoever inherits this codebase next,
+        offered as-is. Please be kind to whoever inherits this codebase next,
         including future-you.</p>
       </div>
 
@@ -960,12 +993,12 @@ const EVENT_NAME       = 'Frontier';  // Cosmetic only, shown nowhere critical y
 /* ================================================================
    1. STATE & STORAGE
    ================================================================ */
-const STORAGE_KEY_NOTES = 'drops_notes_v2_';      // + callsign (lower case): notes are kept per callsign
-const STORAGE_KEY_NOTES_LEGACY = 'drops_notes_v1'; // old shared list for the whole browser, moved per callsign on login
+const STORAGE_KEY_NOTES = 'drops_notes_v2_';      // + login (lower case): notes are kept per login
+const STORAGE_KEY_NOTES_LEGACY = 'drops_notes_v1'; // old shared list for the whole browser, moved per login on login
 const STORAGE_KEY_USER  = 'drops_username_v1';
 const STORAGE_KEY_THEME = 'drops_theme_v1';
 const STORAGE_KEY_SESSION = 'drops_session_v1';
-const STORAGE_KEY_DRAFT   = 'drops_draft_v1_';   // + callsign
+const STORAGE_KEY_DRAFT   = 'drops_draft_v1_';   // + login
 const CACHE_PREFIX        = 'drops_cache_v1_';
 const STORAGE_KEY_ACCENT  = 'drops_accent_v1';
 
@@ -980,24 +1013,24 @@ let pendingPhotoDataUrl = null;
 let photoReadyPromise = null;
 let diveSelectedStreams = new Set();
 
-/** The storage key for one callsign's notes. Lower case so "Flavius" and "flavius" share a list. */
-function notesStorageKey(callsign) {
-  return STORAGE_KEY_NOTES + String(callsign || '').trim().toLowerCase();
+/** The storage key for one login's notes. Lower case so "Flavius" and "flavius" share a list. */
+function notesStorageKey(login) {
+  return STORAGE_KEY_NOTES + String(login || '').trim().toLowerCase();
 }
 
-/** Older versions kept every callsign's notes in one list. The first time a callsign
-    logs in, its own notes are moved out of that list; other callsigns' notes stay in
+/** Older versions kept every login's notes in one list. The first time a login
+    logs in, its own notes are moved out of that list; other logins' notes stay in
     it until they log in themselves. */
-function migrateLegacyNotes(callsign) {
-  const callsignLower = String(callsign || '').trim().toLowerCase();
+function migrateLegacyNotes(login) {
+  const loginLower = String(login || '').trim().toLowerCase();
   const legacyRaw = localStorage.getItem(STORAGE_KEY_NOTES_LEGACY);
   if (legacyRaw === null) return;
   const legacyNotes = JSON.parse(legacyRaw);
-  const ownNotes = legacyNotes.filter(note => String(note.author || '').trim().toLowerCase() === callsignLower);
+  const ownNotes = legacyNotes.filter(note => String(note.author || '').trim().toLowerCase() === loginLower);
   if (!ownNotes.length) return;
   const remainingNotes = legacyNotes.filter(note => !ownNotes.includes(note));
   // Write the new copy first; only then shrink the old list, so a failure never loses notes.
-  localStorage.setItem(notesStorageKey(callsign), JSON.stringify(ownNotes));
+  localStorage.setItem(notesStorageKey(login), JSON.stringify(ownNotes));
   if (remainingNotes.length) localStorage.setItem(STORAGE_KEY_NOTES_LEGACY, JSON.stringify(remainingNotes));
   else localStorage.removeItem(STORAGE_KEY_NOTES_LEGACY);
 }
@@ -1007,7 +1040,7 @@ function loadNotes() {
     if (localStorage.getItem(notesStorageKey(state.username)) === null) migrateLegacyNotes(state.username);
     const raw = localStorage.getItem(notesStorageKey(state.username));
     state.notes = raw ? JSON.parse(raw) : [];
-    state.freshStorage = raw === null; // this callsign never stored a drop here: a new phone, browser or address
+    state.freshStorage = raw === null; // this login never stored a drop here: a new phone, browser or address
   } catch (err) {
     state.notes = [];
   }
@@ -1063,7 +1096,7 @@ function handleLogin() {
   enterApp(username);
 }
 
-/** Everything that happens once a callsign is accepted — used by the login
+/** Everything that happens once a login is accepted — used by the login
     button and by the automatic re-entry on reload. */
 function enterApp(username) {
   state.username = username;
@@ -1522,11 +1555,11 @@ function startHeartbeat() {
 /* ── Privacy notice (IC warning) ──
    The app is IC (in character): information in it can be stolen IC. Copies of the drops a player keeps
    private are sent to the admin-only PrivateMirror sheet once the player has seen the notice at the
-   first login (per callsign) and pressed "Understood". Nothing is copied before that.
+   first login (per login) and pressed "Understood". Nothing is copied before that.
    The notice has a checkbox "I have read this and agree". It switches nothing on or off: it is a record.
    The state goes to the Sheet (Sessions.consent, and a strike-through on that player's PrivateMirror
    rows when it is not marked) so the organisers can ask players who did not agree. The same checkbox is
-   in Settings. Stored per callsign on this device:
+   in Settings. Stored per login on this device:
    - noticeSeen: '1' or '0' (both mean the notice was shown; '0' is left over from the old on/off switch)
    - agreed:     '1' or '0'; missing = use noticeSeen ('1' there meant Understood with sharing on). */
 const STORAGE_KEY_PRIVACY_SEEN   = 'drops_share_private_v1_';   // key name kept so existing players are not asked again
@@ -1572,7 +1605,7 @@ function setPrivacyAgreement(agreed) {
   showToast('Saved.');
 }
 
-/** In-character notice, shown once per callsign at the first login. "Understood" works with the checkbox
+/** In-character notice, shown once per login at the first login. "Understood" works with the checkbox
     marked or not; copying of private drops starts either way. Closing the dialog some other way asks again next login. */
 function askForPrivateDropConsentIfNeeded() {
   if (hasSeenPrivacyNotice()) return;
@@ -2000,7 +2033,7 @@ function renderMoreDive() {
   }
 }
 
-/** Brings back drops this callsign pushed earlier, from the datalake itself. Drops that were
+/** Brings back drops this login pushed earlier, from the datalake itself. Drops that were
     only saved (never pushed) and photos are not in the datalake, so they cannot come back this way. */
 async function restorePushedDrops() {
   const btn = document.getElementById('restore-btn');
@@ -2451,7 +2484,7 @@ async function fetchStreamsInBackground() {
 
 /* ================================================================
    DRAFT — the New Drop form survives a reload, a closed tab or a
-   phone that clears the app from memory. One draft per callsign.
+   phone that clears the app from memory. One draft per login.
    ================================================================ */
 let draftTimer = null;
 
@@ -2563,7 +2596,7 @@ async function flushPushQueue() {
 
 /* ================================================================
    13b. TUTORIAL
-   A short walkthrough shown once per callsign after the first login
+   A short walkthrough shown once per login after the first login
    (after the IC warning). It can be started again from Settings.
    ================================================================ */
 const STORAGE_KEY_TUTORIAL_SEEN = 'drops_tutorial_seen_v1_';
@@ -2637,7 +2670,7 @@ const DROPPY_SNACK_FULL_ABOVE = 95;   // above this Droppy refuses more snacks
 const DROPPY_ACTIONS = { snack: { food: 8 }, play: { mood: 20, energy: -10, food: -5 }, rest: { energy: 25, food: -5 } };
 const DROPPY_FEED = { save: { food: 18, mood: 4 }, push: { food: 14, mood: 6 } };
 
-let droppy = null;               // loaded per callsign in droppyLoad()
+let droppy = null;               // loaded per login in droppyLoad()
 let droppyDumps = [];
 let droppyIdleTimer = null, droppyBlinkTimer = null, droppyEmoteLockedUntil = 0, droppyEmotePending = null;
 let droppyLastTap = 0;
@@ -2847,7 +2880,7 @@ function droppyRenameKey(ev) {
   else if (ev.key === 'Escape') { ev.preventDefault(); document.getElementById('droppy-name-input').value = droppy.name; droppySaveName(); }
 }
 
-/* ── Dumps: text thrown into the lake, signed with Droppy's name and the callsign ── */
+/* ── Dumps: text thrown into the lake, signed with Droppy's name and the login ── */
 function droppyDumpCount() {
   document.getElementById('droppy-dump-count').textContent = 144 - document.getElementById('droppy-dump').value.length;
 }

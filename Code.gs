@@ -109,7 +109,7 @@ SEARCH_LOG: {
   },
   DROPPY_DUMPS: {
     name: 'DroppyDumps',
-    // author is the callsign, name is Droppy's name. Players see them as "NAME - callsign". Set hidden to yes to remove a dump.
+    // author is the login, name is Droppy's name. Players see them as "NAME - login". Set hidden to yes to remove a dump.
     columns: ['timestamp', 'author', 'text', 'name', 'hidden'],
   },
   PRIVATE_MIRROR: {
@@ -1023,15 +1023,15 @@ function handleDroppyContent_() {
 }
 
 /** How a dump is signed everywhere: "[name of pet] - [name of logged in character]". */
-function droppyDumpSignature_(petName, callsign) {
+function droppyDumpSignature_(petName, login) {
   const pet = String(petName || '').trim() || 'DROPPY';
-  return pet + ' - ' + String(callsign || '').trim();
+  return pet + ' - ' + String(login || '').trim();
 }
 
 /**
  * Stores a dump (max 144 characters, one per author per 30 seconds).
  * A dump is also dropped into the datalake as a normal drop (stream "dump"),
- * signed with the pet's name and the callsign, so it shows up in Dive for everyone.
+ * signed with the pet's name and the login, so it shows up in Dive for everyone.
  */
 function handleDroppyDump_(body) {
   const text = String(body.text || '').trim().slice(0, 144);
