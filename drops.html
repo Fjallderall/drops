@@ -886,10 +886,12 @@
         <h2>Developer notes</h2>
         <p>The app is a single HTML file, no build step, hosted as a static page
         (<code>drops.html</code>; <code>sw.js</code> and the manifest only add
-        installing and an offline shell). Local data lives in
-        <code>localStorage</code>. Nothing leaves the device unless you push, dive,
-        open Home or Droppy (these fetch from the backend), or the privacy copy above
-        applies.</p>
+        installing and an offline shell). Drafts, saved drops and settings live in
+        <code>localStorage</code> on your device. What is sent to the backend: drops
+        you push, copies of your private drops (see Privacy), your login every few
+        minutes while the app is open (so the crew can see who is online), your
+        searches in Dive together with your login, and dumps. Home, Dive, uplinks
+        and Droppy fetch from the backend.</p>
         <p>Backend: a Google Apps Script Web App (<code>Code.gs</code>) on top of a
         Google Sheet, with a small JSON API: <code>doGet</code> for reads and
         <code>doPost</code> for writes; see the file for the routes. Admin-only

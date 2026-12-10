@@ -37,7 +37,7 @@
 - About > Privacy no longer says only the organisers read the copies: it says other people can read them, and points questions and removal requests to Roos (same as the notice).
 - Licence changed from "public domain" to MIT: `LICENSE` added (holder: Fjallderall, the public name), About text and README updated. Not the same thing: MIT requires keeping the copyright notice and licence text; public domain (CC0/Unlicense) would not.
 - About screen rewritten to match the current app (tutorial incl. Lakes/Restore/Droppy, On this device, Privacy, Developer notes).
-- Service worker cache bumped to `drops-shell-v10`.
+- Service worker cache bumped to `drops-shell-v11`.
 
 ## Latest changes (10-12-2026)
 - Settings menu has "Reset app on this device": clears all `drops_*` localStorage, caches and the service worker, then reloads; nothing is sent to or removed from the Sheet.
@@ -49,8 +49,8 @@
 - Test scripts used so far live in /tmp and are lost with the session; `t5` was outdated after the dump rename.
 - Redeploy of `Code.gs` is needed for: withdrawMirror, droppyDump, droppyContent with dumps and timestamps, idempotent pushDrop, markDropDeleted routing.
 
-## Private drops: IC warning and sharing (since this change)
-Private (unpushed) drops used to be mirrored silently to the admin-only `PrivateMirror` sheet. Now the app shows a one-time in-character warning at the first login per login ("Heads up: this is an IC app with IC information, and it can be stolen IC. Drops you keep private are copied to where the organisers can read them, as part of the game..."), single button "Understood". Until that button is pressed nothing is mirrored (closing the dialog another way asks again next login). After it, sharing is on; the Settings menu (top right, was the display menu) has a Privacy checkbox to switch it off. Switching off calls the new backend action `withdrawMirror` (deletes that author's PrivateMirror rows, retried when offline). Stored per login per device (`drops_share_private_v1_<login>`: 1 / 0 / missing). Copies made earlier by the old silent version are NOT removed automatically: Rose wipes the `PrivateMirror` tab by hand. Requests to delete all data go to the organisers; the app says "the organisers" rather than a personal name (public page). **Needs a redeploy of Code.gs** for `withdrawMirror`. Open question: does the admin page still need `PrivateMirror`?
+## Private drops: IC notice and agreement (current state)
+Private (unpushed) drops are copied to the admin-only `PrivateMirror` sheet once the player has seen the one-time in-character notice at the first login per login ("Entries in this app are IC and treated as such. (This app is not private.) OC questions or concerns? Ask Roos."), button "Understood", optional checkbox "I have read this and agree". Nothing is copied before the notice was seen (closing the dialog another way asks again next login). There is no switch any more: the checkbox only records agreement (see "Done in the follow-up round" for the Sheet marker and strike-through). Stored per login per device: `drops_share_private_v1_<login>` (notice seen) and `drops_privacy_agreed_v1_<login>`. Copies made by the old silent version are NOT removed automatically: Rose wipes the `PrivateMirror` tab by hand. The About screen says other people can read the copies and points questions and removal requests to Roos. Open question: does the admin page still need `PrivateMirror`?
 
 ## Code conventions (asked for by Rose)
 The code must stay readable for people, not only for Claude: full descriptive names (no abbreviations like `dr`), a short comment above each section and each non-obvious function saying what it is for, and the same name for the same thing in the HTML, CSS and JS. Keep new code in the existing numbered sections.
