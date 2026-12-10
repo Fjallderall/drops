@@ -535,7 +535,14 @@
   .droppy-mood { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--text-muted); text-align: right; }
   .droppy-face { display: block; width: 100%; background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.15; white-space: pre; text-align: center; cursor: pointer; padding: 6px 0; min-height: 44px; transition: opacity 0.4s; }
   .droppy-panel.droppy-urgent .droppy-face { color: var(--danger); }
-  .droppy-reaction { min-height: 1.6em; text-align: center; font-size: 1.1rem; color: var(--accent); }
+  /* Emoticon frame above the drop, modelled on the Cyberrat in gewoven-notities. */
+  .droppy-emote-frame {
+    width: fit-content; min-width: 7em; max-width: 100%; min-height: 2.4em; margin: 6px auto 4px; padding: 7px 20px;
+    border: 1px solid var(--accent); background: var(--surface-2); color: var(--accent);
+    font-family: var(--font-mono); font-size: 1.1rem; letter-spacing: 0.05em; text-align: center;
+    overflow-wrap: anywhere; transition: border-color 0.4s;
+  }
+  .droppy-panel.droppy-urgent .droppy-emote-frame { border-color: var(--danger); color: var(--danger); }
   .droppy-quote { min-height: 2.6em; text-align: center; font-size: 0.85rem; color: var(--text); margin: 4px 0 10px; }
   .droppy-stats { font-family: var(--font-mono); font-size: 0.78rem; margin-bottom: 12px; white-space: pre; overflow-x: auto; }
   .droppy-badges { min-height: 1.2em; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--danger); margin-bottom: 8px; }
@@ -795,8 +802,8 @@
           <input type="text" id="droppy-name-input" class="droppy-name-input" maxlength="16" style="display:none" aria-label="New name" onblur="droppySaveName()" onkeydown="droppyRenameKey(event)" />
           <div class="droppy-mood" id="droppy-mood" aria-live="polite"></div>
         </div>
+        <div class="droppy-emote-frame" id="droppy-emote" aria-hidden="true"></div>
         <button class="droppy-face" id="droppy-face" onclick="droppyAffection()" aria-label="Pet DR-0-PPY"></button>
-        <div class="droppy-reaction" id="droppy-reaction" aria-hidden="true"></div>
         <div class="droppy-quote" id="droppy-quote" aria-live="polite"></div>
         <div class="droppy-badges" id="droppy-badges"></div>
         <div class="droppy-stats" id="droppy-stats" role="img" aria-label=""></div>
@@ -2771,21 +2778,25 @@ function droppyPick(poolName) {
 }
 
 /* ── Face and emoticon ── */
+/* The drop itself is a fixed sprite; the emoticon sits in a frame above it, like the Cyberrat in
+   gewoven-notities. By default the frame shows the mood emoticon (it blinks now and then). A line from
+   the Sheet can replace it with its own emoticon, which stays until the next thing happens. */
+const DROPPY_SPRITE = '    .\n   / \\\n  /   \\\n |     |\n  \\___/';
+let droppyEmoteMode = 'mood';        // 'mood' = the mood emoticon, 'specific' = the emoticon of a line
+let droppyBlinkRevertToken = 0;      // bumped on every emoticon change, so a pending blink revert backs off
 function droppyEmoteFor(tier) { const p = DROPPY_EMOTES[tier]; return p[Math.floor(Math.random() * p.length)]; }
-function droppyDrawFace(emote) {
-  const face = document.getElementById('droppy-face');
-  if (!face) return;
-  const e = emote || (face.dataset.emote || droppyEmoteFor(droppyTier()));
-  face.dataset.emote = e;
-  face.textContent = '    .\n   / \\\n  /   \\\n | ' + e + ' |\n  \\___/';
+function droppyShowEmote(text) {
+  const frame = document.getElementById('droppy-emote');
+  if (frame) frame.textContent = text;
 }
-/* The face inside the drop always shows Droppy's mood. An emoticon from the Sheet
-   (often a long kaomoji) does not fit in there, so it appears as a reaction under the face. */
+/* Shows the emoticon of a line, or the mood emoticon when the line has none. */
 function droppyApplyEmote(emoticon) {
-  const reaction = document.getElementById('droppy-reaction');
-  if (reaction) reaction.textContent = emoticon || '';
+  droppyBlinkRevertToken++;
+  droppyEmoteMode = emoticon ? 'specific' : 'mood';
+  droppyShowEmote(emoticon || droppyEmoteFor(droppyTier()));
   droppyEmoteLockedUntil = Date.now() + DROPPY_EMOTE_MIN_MS;
 }
+/* Waits its turn when the previous emoticon has not been visible long enough; only the latest request lands. */
 function droppySetEmote(emoticon) {
   clearTimeout(droppyEmotePending);
   const wait = droppyEmoteLockedUntil - Date.now();
@@ -2805,9 +2816,10 @@ function droppyRender() {
   const face = document.getElementById('droppy-face');
   face.style.opacity = DROPPY_FACE_OPACITY[tier];
   face.setAttribute('aria-label', 'Pet ' + droppy.name + '. Mood: ' + DROPPY_MOOD_LABELS[tier].toLowerCase());
-  if (!face.dataset.emote || face.dataset.tier !== tier) droppyDrawFace(droppyEmoteFor(tier));
-  else droppyDrawFace(face.dataset.emote);
-  face.dataset.tier = tier;
+  face.textContent = DROPPY_SPRITE;
+  const frame = document.getElementById('droppy-emote');
+  if (droppyEmoteMode === 'mood' && (!frame.textContent || frame.dataset.tier !== tier)) droppyShowEmote(droppyEmoteFor(tier));
+  frame.dataset.tier = tier;
   document.getElementById('droppy-quote').textContent = droppy.quote ? '"' + droppy.quote + '"' : '';
   const defs = [['FOOD   ', 'food'], ['ENERGY ', 'energy'], ['MOOD   ', 'mood']];
   const stats = document.getElementById('droppy-stats');
@@ -2943,12 +2955,16 @@ function droppyIdleTick() {
   else droppyRender();
 }
 function droppyRestartIdle() { clearInterval(droppyIdleTimer); droppyIdleTimer = setInterval(droppyIdleTick, 20000); }
+/* Every few seconds the mood emoticon flashes to the calm one (closing eyes) and back.
+   A specific emoticon from a line never blinks. */
 function droppyBlink() {
-  const face = document.getElementById('droppy-face');
-  if (!face) return;
-  const current = face.dataset.emote;
-  droppyDrawFace('-_-');
-  setTimeout(() => droppyDrawFace(current), 220);
+  if (droppyEmoteMode !== 'mood') return;
+  const frame = document.getElementById('droppy-emote');
+  if (!frame) return;
+  const current = frame.textContent || droppyEmoteFor(droppyTier());
+  const myToken = ++droppyBlinkRevertToken;
+  frame.textContent = '-_-';
+  setTimeout(() => { if (myToken === droppyBlinkRevertToken) frame.textContent = current; }, 220);
 }
 function droppyRenderHome() {
   const el = document.getElementById('droppy-home');
