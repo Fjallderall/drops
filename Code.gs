@@ -623,7 +623,7 @@ function handleMirrorDrop_(body) {
     lastSynced: now.toISOString(),
   }, body.id);
 
-  // Rows of a player who did not mark the privacy checkbox are struck through, so the organisers can ask them about it.
+  // Rows of a player who did not mark the privacy checkbox are struck through, so they can be asked about it.
   const consent = normaliseConsent_(body.agreed);
   if (consent) setStrikeThrough_(sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()), consent === 'no');
 

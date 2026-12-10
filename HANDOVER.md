@@ -34,8 +34,9 @@
 - Backend marker: `heartbeat` and `mirrorDrop` carry `agreed` ('yes' / 'no' / ''). `Sessions` has a new `consent` column (added automatically to the existing sheet). When it changes, that author's `PrivateMirror` rows are struck through ('no') or restored ('yes'); new mirror rows are styled on write. Unknown ('' = notice not shown yet) changes nothing. **Needs a redeploy of `Code.gs`.** Not covered: pushed rows in `Drops` (public by the player's own action) and the admin page does not show the marker.
 - Players who had switched sharing off under the old switch are now mirrored again from their next save or edit (struck through); drops already on their device are not uploaded retroactively.
 - Wording: "callsign" is now "login" everywhere (UI texts, comments, code in `drops.html` and `Code.gs`); on the login screen "Access code" is now "Passcode". Storage keys and Sheet columns are unchanged.
+- About > Privacy no longer says only the organisers read the copies: it says other people can read them, and points questions and removal requests to Roos (same as the notice).
 - About screen rewritten to match the current app (tutorial incl. Lakes/Restore/Droppy, On this device, Privacy, Developer notes).
-- Service worker cache bumped to `drops-shell-v8`.
+- Service worker cache bumped to `drops-shell-v9`.
 
 ## Latest changes (10-12-2026)
 - Settings menu has "Reset app on this device": clears all `drops_*` localStorage, caches and the service worker, then reloads; nothing is sent to or removed from the Sheet.

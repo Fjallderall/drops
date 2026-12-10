@@ -874,12 +874,12 @@
       <div class="help-section">
         <h2>Privacy</h2>
         <p>Drops is an IC (in character) app and not private. Drops you keep to
-        yourself are copied to a sheet that only the organisers can read, once you
-        have seen the notice at your first login. The checkbox "I have read this and
-        agree" (also in Settings) only records that you read and agreed; the organisers
-        can see whether it is marked and may ask you about it if it is not. When you
-        delete a drop on your device, the organisers' copy is marked as deleted, not
-        erased. Requests to remove your data go to the organisers.</p>
+        yourself are copied once you have seen the notice at your first login, and
+        other people can read those copies. The checkbox "I have read this and
+        agree" (also in Settings) only records that you read and agreed; if it is
+        not marked, someone may ask you about it. When you delete a drop on your
+        device, the copy is marked as deleted, not erased. Questions or requests to
+        remove your data: ask Roos.</p>
       </div>
 
       <div class="help-section">
@@ -1558,7 +1558,7 @@ function startHeartbeat() {
    first login (per login) and pressed "Understood". Nothing is copied before that.
    The notice has a checkbox "I have read this and agree". It switches nothing on or off: it is a record.
    The state goes to the Sheet (Sessions.consent, and a strike-through on that player's PrivateMirror
-   rows when it is not marked) so the organisers can ask players who did not agree. The same checkbox is
+   rows when it is not marked) so players who did not agree can be asked about it. The same checkbox is
    in Settings. Stored per login on this device:
    - noticeSeen: '1' or '0' (both mean the notice was shown; '0' is left over from the old on/off switch)
    - agreed:     '1' or '0'; missing = use noticeSeen ('1' there meant Understood with sharing on). */
