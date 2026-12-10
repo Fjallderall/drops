@@ -535,7 +535,16 @@
   .droppy-mood { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--text-muted); text-align: right; }
   .droppy-face { display: block; width: 100%; background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.15; white-space: pre; text-align: center; cursor: pointer; padding: 6px 0; min-height: 44px; transition: opacity 0.4s; }
   .droppy-panel.droppy-urgent .droppy-face { color: var(--danger); }
-  .droppy-reaction { min-height: 1.6em; text-align: center; font-size: 1.1rem; color: var(--accent); }
+  /* Reaction frame above the drop (like the emoticon frame of the Cyberrat in gewoven-notities).
+     It is invisible while empty, but keeps its space so nothing jumps when a reaction appears. */
+  .droppy-emote-frame {
+    width: fit-content; min-width: 7em; max-width: 100%; min-height: 2.4em; margin: 6px auto 4px; padding: 7px 20px;
+    border: 1px solid var(--accent); background: var(--surface-2); color: var(--accent);
+    font-family: var(--font-mono); font-size: 1.1rem; letter-spacing: 0.05em; text-align: center;
+    overflow-wrap: anywhere; transition: border-color 0.4s;
+  }
+  .droppy-emote-frame:empty { visibility: hidden; }
+  .droppy-panel.droppy-urgent .droppy-emote-frame { border-color: var(--danger); color: var(--danger); }
   .droppy-quote { min-height: 2.6em; text-align: center; font-size: 0.85rem; color: var(--text); margin: 4px 0 10px; }
   .droppy-stats { font-family: var(--font-mono); font-size: 0.78rem; margin-bottom: 12px; white-space: pre; overflow-x: auto; }
   .droppy-badges { min-height: 1.2em; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--danger); margin-bottom: 8px; }
@@ -795,8 +804,8 @@
           <input type="text" id="droppy-name-input" class="droppy-name-input" maxlength="16" style="display:none" aria-label="New name" onblur="droppySaveName()" onkeydown="droppyRenameKey(event)" />
           <div class="droppy-mood" id="droppy-mood" aria-live="polite"></div>
         </div>
+        <div class="droppy-emote-frame" id="droppy-emote" aria-hidden="true"></div>
         <button class="droppy-face" id="droppy-face" onclick="droppyAffection()" aria-label="Pet DR-0-PPY"></button>
-        <div class="droppy-reaction" id="droppy-reaction" aria-hidden="true"></div>
         <div class="droppy-quote" id="droppy-quote" aria-live="polite"></div>
         <div class="droppy-badges" id="droppy-badges"></div>
         <div class="droppy-stats" id="droppy-stats" role="img" aria-label=""></div>
@@ -2780,10 +2789,15 @@ function droppyDrawFace(emote) {
   face.textContent = '    .\n   / \\\n  /   \\\n | ' + e + ' |\n  \\___/';
 }
 /* The face inside the drop always shows Droppy's mood. An emoticon from the Sheet
-   (often a long kaomoji) does not fit in there, so it appears as a reaction under the face. */
+   (often a long kaomoji) does not fit in there, so it appears in the frame above the drop.
+   It disappears again after DROPPY_EMOTE_SHOW_MS, or earlier when a line without emoticon comes. */
+const DROPPY_EMOTE_SHOW_MS = 10000;
+let droppyEmoteHideTimer = null;
 function droppyApplyEmote(emoticon) {
-  const reaction = document.getElementById('droppy-reaction');
-  if (reaction) reaction.textContent = emoticon || '';
+  const frame = document.getElementById('droppy-emote');
+  if (frame) frame.textContent = emoticon || '';
+  clearTimeout(droppyEmoteHideTimer);
+  if (emoticon) droppyEmoteHideTimer = setTimeout(() => { if (frame) frame.textContent = ''; }, DROPPY_EMOTE_SHOW_MS);
   droppyEmoteLockedUntil = Date.now() + DROPPY_EMOTE_MIN_MS;
 }
 function droppySetEmote(emoticon) {
