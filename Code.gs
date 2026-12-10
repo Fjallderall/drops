@@ -136,6 +136,7 @@ const PHOTO_FOLDER_ID = '1ZiN-w5-ICmIv1YGTtnMlBF0vLwKgra52';
 function doGet(e) {
   try {
     ensureSheets_();
+    countBackendCall_();
     const action = e.parameter.action || '';
     let result;
 
@@ -207,6 +208,7 @@ function hasPlayerAccess_(body) {
 function doPost(e) {
   try {
     ensureSheets_();
+    countBackendCall_();
     const body = JSON.parse(e.postData.contents || '{}');
     const action = body.action || '';
     let result;
@@ -1020,6 +1022,44 @@ function handleStatTopic_(params) {
   return { topic: params.topic || '', count: count };
 }
 
+// ----------------------------------------------------------------
+// BACKEND CALL COUNTER — how busy the backend is, shown on the admin page
+// ----------------------------------------------------------------
+/** One number per clock hour (UTC) in CacheService; every doGet and doPost adds one. It is approximate:
+ *  two requests at the very same moment can count as one, and the cache keeps hours for at most 6 hours
+ *  (its maximum). Counting never makes a request fail. */
+const CALL_COUNTER_PREFIX = 'calls_';
+const CALL_COUNTER_HOURS = 6;
+const CALL_COUNTER_KEEP_SECONDS = 21600;
+
+function callCounterKey_(hourStartMs) {
+  return CALL_COUNTER_PREFIX + Utilities.formatDate(new Date(hourStartMs), 'UTC', 'yyyyMMddHH');
+}
+function currentHourStartMs_() { return Math.floor(Date.now() / 3600000) * 3600000; }
+
+function countBackendCall_() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const key = callCounterKey_(currentHourStartMs_());
+    cache.put(key, String((Number(cache.get(key)) || 0) + 1), CALL_COUNTER_KEEP_SECONDS);
+  } catch (err) { /* counting must never break a request */ }
+}
+
+/** The calls of the current hour and the five before it, newest first. */
+function getCallStats_() {
+  try {
+    const cache = CacheService.getScriptCache();
+    const hourStarts = [];
+    for (let i = 0; i < CALL_COUNTER_HOURS; i++) hourStarts.push(currentHourStartMs_() - i * 3600000);
+    const stored = cache.getAll(hourStarts.map(callCounterKey_));
+    return {
+      hours: hourStarts.map(ms => ({ hourStart: new Date(ms).toISOString(), calls: Number(stored[callCounterKey_(ms)]) || 0 })),
+    };
+  } catch (err) {
+    return { hours: [] };
+  }
+}
+
 function handleAdminOverview_(params) {
   if (!isValidAdminKey_(params.key)) return { error: 'Invalid admin key' };
 
@@ -1046,6 +1086,7 @@ const realSearches = searches.filter(s => String(s.ignored).toLowerCase() !== 'y
     searches: realSearches.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
     requests: ignoredRequests.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
     totalDrops: drops.length,
+    callStats: getCallStats_(),
     streamCounts: streamCounts,
     appCounts: appCounts,
     ignoredSources: getIgnoredSources_(),

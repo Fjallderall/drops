@@ -197,6 +197,11 @@
       <div class="sub" id="last-refreshed" role="status"></div>
     </div>
     <div class="display-controls">
+      <label class="theme-switch" title="Pull in fresh data by itself every minute">
+        <input type="checkbox" id="auto-refresh-toggle" checked />
+        <span class="theme-switch-track"></span>
+        <span class="theme-switch-label">Auto refresh</span>
+      </label>
       <button class="btn btn-secondary btn-sm" onclick="refreshAll(this)">Refresh</button>
       <div class="display-wrap">
         <button class="icon-btn" id="display-btn" aria-label="Settings" aria-expanded="false" aria-controls="display-menu" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -232,10 +237,17 @@
         <tbody id="stream-counts-body"></tbody>
       </table>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap" style="margin-bottom:20px">
       <table>
         <thead><tr><th>App (source)</th><th>Drops pushed</th></tr></thead>
         <tbody id="app-counts-body"></tbody>
+      </table>
+    </div>
+    <div class="sub" style="margin:0 0 10px;text-transform:uppercase;letter-spacing:0.06em">Backend calls per hour (all apps, dashboard and admin; approximate)</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Hour</th><th>Calls</th></tr></thead>
+        <tbody id="call-counts-body"></tbody>
       </table>
     </div>
   </section>
@@ -477,6 +489,8 @@ function setView(name) {
 const AUTO_REFRESH_SECONDS = 60;   // how often the admin page pulls in fresh data by itself
 let refreshInFlight = false;
 let lastRefreshAt = 0;
+let autoRefreshOn = true;          // the "Auto refresh" switch; remembered on this device
+const STORAGE_KEY_AUTO_REFRESH = 'drops_admin_auto_refresh';
 let offgDirty = false;             // true while the OffG form holds typing that is not saved yet
 
 /** Refreshes the Overview/Pushes/Searches tables and whichever other tab is open.
@@ -511,11 +525,10 @@ async function refreshActiveView(quiet) {
 }
 
 function showLastRefreshed(ok) {
-  const now = new Date();
+  const shown = ok || !lastRefreshAt ? new Date() : new Date(lastRefreshAt);
   document.getElementById('last-refreshed').textContent =
-    (ok ? 'Updated ' : 'Update failed, last success ') + (ok || !lastRefreshAt ? pad2(now.getHours()) + ':' + pad2(now.getMinutes())
-      : pad2(new Date(lastRefreshAt).getHours()) + ':' + pad2(new Date(lastRefreshAt).getMinutes())) +
-    ' · refreshes every ' + AUTO_REFRESH_SECONDS + ' s';
+    (ok ? 'Updated ' : 'Update failed, last success ') + pad2(shown.getHours()) + ':' + pad2(shown.getMinutes()) +
+    ' · ' + (autoRefreshOn ? 'refreshes every ' + AUTO_REFRESH_SECONDS + ' s' : 'automatic refresh is off, use Refresh');
 }
 
 async function refreshAll(button) {
@@ -527,12 +540,36 @@ async function refreshAll(button) {
 /** Starts the automatic refresh after login. Pauses while the tab is hidden and catches up when it is shown again. */
 function startAutoRefresh() {
   lastRefreshAt = Date.now();
+  try { autoRefreshOn = localStorage.getItem(STORAGE_KEY_AUTO_REFRESH) !== 'off'; } catch (err) {}
+  const toggle = document.getElementById('auto-refresh-toggle');
+  toggle.checked = autoRefreshOn;
   showLastRefreshed(true);
-  setInterval(() => { if (!document.hidden) refreshAdminData(false); }, AUTO_REFRESH_SECONDS * 1000);
+  toggle.addEventListener('change', () => {
+    autoRefreshOn = toggle.checked;
+    try { localStorage.setItem(STORAGE_KEY_AUTO_REFRESH, autoRefreshOn ? 'on' : 'off'); } catch (err) {}
+    if (autoRefreshOn) refreshAdminData(false); else showLastRefreshed(true);
+  });
+  setInterval(() => { if (!document.hidden && autoRefreshOn) refreshAdminData(false); }, AUTO_REFRESH_SECONDS * 1000);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && Date.now() - lastRefreshAt > AUTO_REFRESH_SECONDS * 1000) refreshAdminData(false);
+    if (autoRefreshOn && !document.hidden && Date.now() - lastRefreshAt > AUTO_REFRESH_SECONDS * 1000) refreshAdminData(false);
   });
   document.getElementById('view-offg').addEventListener('input', () => { offgDirty = true; });
+}
+
+/** Calls so far in the current hour, or a dash when the backend is an older version without the counter. */
+function callsThisHour(data) {
+  const hours = data.callStats && data.callStats.hours;
+  return hours && hours.length ? hours[0].calls : '—';
+}
+
+function renderCallCounts(callStats) {
+  const hours = (callStats && callStats.hours) || [];
+  document.getElementById('call-counts-body').innerHTML = hours.length
+    ? hours.map((h, i) => {
+        const start = new Date(h.hourStart);
+        return `<tr><td>${pad2(start.getHours())}:00${i === 0 ? ' (so far)' : ''}</td><td>${h.calls}</td></tr>`;
+      }).join('')
+    : '<tr><td colspan="2">No call counts yet (deploy the latest Code.gs).</td></tr>';
 }
 
 function applyOverview(data) {
@@ -544,7 +581,9 @@ document.getElementById('overview-sub').textContent =
     <div class="tile"><div class="num">${data.pushes.length}</div><div class="label">Pushes logged</div></div>
     <div class="tile"><div class="num">${data.searches.length}</div><div class="label">Searches logged</div></div>
     <div class="tile"><div class="num">${(data.requests||[]).length}</div><div class="label">Requests (ignored)</div></div>
+    <div class="tile"><div class="num">${callsThisHour(data)}</div><div class="label">Backend calls this hour</div></div>
   `;
+  renderCallCounts(data.callStats);
 
   const streamRows = Object.entries(data.streamCounts || {}).sort((a, b) => b[1] - a[1]);
   document.getElementById('stream-counts-body').innerHTML = streamRows.length
