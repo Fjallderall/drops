@@ -835,6 +835,7 @@
 
     <!-- ══════════════════════════ SCREEN: DROPPY ══════════════════════════ -->
     <section id="screen-droppy" class="screen" aria-labelledby="droppy-heading">
+      <button class="btn btn-ghost btn-sm" onclick="droppyGoBack()" style="margin-bottom:12px;padding-left:0">&#8592; Back</button>
       <div class="bracket-label"><span class="b">[</span> <span id="droppy-heading">DR0PPy</span> <span class="b">]</span></div>
       <div class="droppy-panel" id="droppy-panel">
         <div class="droppy-head">
@@ -1262,6 +1263,7 @@ function showScreen(name) {
 }
 
 function navigateTo(name) {
+  if (name === 'droppy') droppyRememberReturnScreen();
   showScreen(name);
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
 
@@ -3043,6 +3045,15 @@ function droppyFeed(kind, noteId) {
   droppyPersist();
   if (document.getElementById('screen-droppy').classList.contains('active')) { droppyRender(); droppySetEmote(line.emoticon); droppyReact(line.kind, line.emoticon); }
 }
+
+/* ── Back arrow: returns to the screen DR0PPy was opened from (Home card, nav, Feed data...) ── */
+let droppyReturnScreen = 'home';
+function droppyRememberReturnScreen() {
+  const current = document.querySelector('.screen.active');
+  const name = current ? current.id.replace('screen-', '') : '';
+  if (['home', 'new', 'dive', 'lake'].indexOf(name) !== -1) droppyReturnScreen = name;
+}
+function droppyGoBack() { navigateTo(droppyReturnScreen); }
 
 /* ── Rename ── */
 function droppyStartRename() {
