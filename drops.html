@@ -604,6 +604,10 @@
   .droppy-log { font-size: 0.78rem; color: var(--text-muted); max-height: 220px; overflow-y: auto; border: 1px solid var(--border); padding: 8px 10px; margin-bottom: var(--gap); }
   .droppy-log div { padding: 2px 0; }
   .droppy-log .t { color: var(--accent); margin-right: 6px; }
+  .droppy-drip { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--accent); background: var(--surface-2); }
+  .droppy-drip[hidden] { display: none; }
+  .droppy-drip-text { font-size: 0.9rem; color: var(--text); overflow-wrap: anywhere; }
+  .droppy-drip-from { margin-top: 6px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--accent); overflow-wrap: anywhere; }
   .droppy-hint { font-size: 0.74rem; color: var(--text-muted); margin-top: 6px; }
   .droppy-home { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: var(--gap); color: var(--text); font-family: var(--font-ui); cursor: pointer; min-height: 56px; }
   .droppy-home:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -867,16 +871,19 @@
           <button class="btn btn-secondary btn-sm" onclick="navigateTo('new')">Feed data</button>
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('play')">Play</button>
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('rest')">Rest</button>
+          <button class="btn btn-secondary btn-sm" id="droppy-fetch-btn" onclick="droppyFetchDrip()">Fetch drip</button>
         </div>
+        <div class="droppy-drip" id="droppy-drip" aria-live="polite" hidden></div>
+        <div id="droppy-fetch-status" class="status-bar" style="margin-top:var(--gap)"></div>
         <div class="droppy-hint">Save and push drops to feed DR0PPy. It sleeps from 20:00 to 11:00.</div>
       </div>
 
       <div class="field">
-        <label for="droppy-dump">Dump into the lake</label>
-        <input type="text" id="droppy-dump" maxlength="144" placeholder="Dump anything here..." oninput="droppyDumpCount()" />
-        <div class="droppy-hint"><span id="droppy-dump-count">144</span> left · Dumps end up in the lake too, signed with DR0PPy's name and your login.</div>
+        <label for="droppy-dump">Drip into the lake</label>
+        <input type="text" id="droppy-dump" maxlength="144" placeholder="Drip anything here..." oninput="droppyDumpCount()" />
+        <div class="droppy-hint"><span id="droppy-dump-count">144</span> left · Drips end up in the lake too, signed with DR0PPy's name and your login.</div>
       </div>
-      <button class="btn btn-secondary" id="droppy-dump-send" onclick="droppySendDump()">Dump</button>
+      <button class="btn btn-secondary" id="droppy-dump-send" onclick="droppySendDump()">Drip</button>
       <div id="droppy-dump-status" class="status-bar" style="margin-top:var(--gap)"></div>
 
       <div class="section-heading">DR0PPy's log</div>
@@ -920,9 +927,10 @@
         new phone or browser (photos and drops you never pushed cannot come back).</p>
         <p><strong>5. Home:</strong> crew broadcasts ("Uplink") and the last hour of
         datalake activity ("Ripple feed").</p>
-        <p><strong>6. DR0PPy:</strong> feed it with your drops. Dump up to 144
-        characters into the lake from its tab; a dump is signed with DR0PPy's name
-        and your login, and that signature is public. DR0PPy sleeps between 2000 and
+        <p><strong>6. DR0PPy:</strong> feed it with your drops. Drip up to 144
+        characters into the lake from its tab; a drip is signed with DR0PPy's name
+        and your login, and that signature is public. "Fetch drip" has DR0PPy bring
+        back a random drip another player left behind. DR0PPy sleeps between 2000 and
         1100.</p>
       </div>
 
@@ -953,7 +961,7 @@
         <code>localStorage</code> on your device. What is sent to the backend: drops
         you push, copies of your private drops (see Privacy), your login every few
         minutes while the app is open (so the crew can see who is online), your
-        searches in Dive together with your login, and dumps. Home, Dive, uplinks
+        searches in Dive together with your login, and drips. Home, Dive, uplinks
         and DR0PPy fetch from the backend.</p>
         <p>Backend: a Google Apps Script Web App (<code>Code.gs</code>) on top of a
         Google Sheet, with a small JSON API: <code>doGet</code> for reads and
@@ -2699,7 +2707,7 @@ const TUTORIAL_STEPS = [
   { screen: 'new',    title: 'New',    text: 'Write what you found and add streams so others can find it. Save keeps it in My Lake. Save & push drops it into the Public Lake.' },
   { screen: 'dive',   title: 'Dive',   text: 'Search every drop that has been pushed. Leave the search empty to scroll through all of them.' },
   { screen: 'lake',   title: 'Lakes',  text: 'My Lake holds your own drops. Pushed drops are listed under Public Lake. Edit or push from here.' },
-  { screen: 'droppy', title: 'DR0PPy', text: 'Feed it with your drops. Dump anything else into the lake from here.' },
+  { screen: 'droppy', title: 'DR0PPy', text: 'Feed it with your drops. Drip anything else into the lake from here, or fetch a drip another player left behind.' },
   { screen: 'home',   title: 'More info', text: 'The About screen explains more about this app. Open it with "⌁ drops" at the bottom of any screen, or with About in Settings.' },
 ];
 let tutorialIndex = -1;   // -1 = not running
@@ -2750,7 +2758,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && tutorialIn
    14b. DROPPY (digital pet)
    Stats fall with real elapsed time, also while the app is closed.
    Saving and pushing real drops feeds it. Text pools can be replaced
-   from the Sheet (DroppyContent); dumps come from DroppyDumps.
+   from the Sheet (DroppyContent); drips (stored as "dumps" in the code and the Sheet) come from DroppyDumps.
    ================================================================ */
 const STORAGE_KEY_DROPPY = 'drops_droppy_v1_';
 const DROPPY_DECAY_PER_HOUR = { food: 4, energy: 3, mood: 3.5 };
@@ -2849,8 +2857,9 @@ function droppyApplyContent(c) {
 async function droppyFetchContent() {
   try {
     const data = await apiGet('droppyContent');
-    if (data && !data.error) { cacheSet('droppy_content', data); droppyApplyContent(data); }
+    if (data && !data.error) { cacheSet('droppy_content', data); droppyApplyContent(data); return true; }
   } catch (err) { /* offline: the saved copy and the built-in lines stay */ }
+  return false;
 }
 function droppyPick(poolName) {
   const pool = droppyPools[poolName] && droppyPools[poolName].length ? droppyPools[poolName] : DROPPY_POOLS_DEFAULT[poolName];
@@ -3039,6 +3048,12 @@ function droppyRender() {
   stats.setAttribute('aria-label', defs.map(([l, k]) => l.trim().toLowerCase() + ' ' + Math.round(droppy.stats[k]) + ' percent').join(', '));
   const low = defs.filter(([, k]) => droppy.stats[k] < 30).map(([, k]) => ({ food: 'hungry', energy: 'tired', mood: 'low' }[k]));
   document.getElementById('droppy-badges').textContent = low.join(' · ');
+  const dripCard = document.getElementById('droppy-drip');
+  if (droppy.lastDrip && droppy.lastDrip.text) {
+    dripCard.innerHTML = '<div class="droppy-drip-text">"' + escapeHtml(droppy.lastDrip.text) + '"</div>' +
+      (droppy.lastDrip.name ? '<div class="droppy-drip-from">' + escapeHtml(droppy.lastDrip.name) + '</div>' : '');
+    dripCard.hidden = false;
+  } else { dripCard.hidden = true; dripCard.innerHTML = ''; }
   document.getElementById('droppy-log').innerHTML = droppy.log.map(e =>
     '<div><span class="t">' + escapeHtml(formatClock(e.t)) + '</span>' + escapeHtml(e.text) + '</div>').join('');
 }
@@ -3143,7 +3158,42 @@ function droppyRenameKey(ev) {
   else if (ev.key === 'Escape') { ev.preventDefault(); document.getElementById('droppy-name-input').value = droppy.name; droppySaveName(); }
 }
 
-/* ── Dumps: text thrown into the lake, signed with Droppy's name and the login ── */
+/* ── Drips: text left in the lake, signed with Droppy's name and the login.
+   The code, the Sheet tab and the API still call them "dumps" (renaming would orphan stored rows). ── */
+/** The drips other players left in the lake: the loaded list without the ones signed with this login
+    (a signature is "pet name - login"). Old deployments may send plain strings. */
+function droppyDripsFromOthers() {
+  const mine = ' - ' + String(state.username || '').trim().toLowerCase();
+  return droppyDumps
+    .map(d => (typeof d === 'string' ? { text: d, name: '' } : d))
+    .filter(d => d && d.text && !String(d.name || '').toLowerCase().endsWith(mine));
+}
+/** "Fetch drip": DR0PPy brings back a random drip another player left behind.
+    Reloads the list first; offline it uses the saved copy. Never the same drip twice in a row. */
+async function droppyFetchDrip() {
+  const btn = document.getElementById('droppy-fetch-btn');
+  btn.disabled = true;
+  showStatus('droppy-fetch-status', '', '');
+  try {
+    const online = await droppyFetchContent();
+    const others = droppyDripsFromOthers();
+    if (!others.length) {
+      showStatus('droppy-fetch-status', '', online ? 'The lake is quiet. No drips from other players yet.' : 'No signal and no saved drips yet. Try again later.');
+      return;
+    }
+    const last = droppy.lastDrip;
+    const fresh = last ? others.filter(d => !(d.text === last.text && d.name === last.name)) : others;
+    const pool = fresh.length ? fresh : others;
+    const drip = pool[Math.floor(Math.random() * pool.length)];
+    droppy.lastDrip = { text: drip.text, name: drip.name || '' };
+    droppyLog(droppy.name + ' fetches a drip' + (drip.name ? ' from ' + drip.name : '') + ': "' + drip.text + '"');
+    droppyPersist();
+    droppyRender();
+    droppySetEmote(null);
+    droppyReact('dumpprompt', '');
+    droppyRestartIdle();
+  } finally { btn.disabled = false; }
+}
 function droppyDumpCount() {
   document.getElementById('droppy-dump-count').textContent = 144 - document.getElementById('droppy-dump').value.length;
 }
@@ -3158,8 +3208,8 @@ async function droppySendDump() {
     if (data.error) { showStatus('droppy-dump-status', 'error', data.error); }
     else {
       input.value = ''; droppyDumpCount();
-      showStatus('droppy-dump-status', 'success', 'Dumped into the lake.');
-      droppyLog('You dump something into the lake. ' + droppy.name + ' watches it sink.');
+      showStatus('droppy-dump-status', 'success', 'Dripped into the lake.');
+      droppyLog('You drip something into the lake. ' + droppy.name + ' watches it sink.');
       droppyPersist(); droppyRender();
     }
   } catch (err) {
@@ -3174,11 +3224,12 @@ function droppyIdleTick() {
   const roll = Math.random();
   if (roll < 0.3) droppySay(droppyPick(tier === 'urgent' || tier === 'struggling' ? 'neglect' : 'behaviour'), false);
   else if (roll < 0.45) droppySay(droppyPick('quote'), true);
-  else if (roll < 0.55 && droppyDumps.length) {
-    const w = droppyDumps[Math.floor(Math.random() * droppyDumps.length)];
-    const text = typeof w === 'string' ? w : w.text;
-    const from = (typeof w === 'object' && w.name) ? ' from ' + w.name : '';
-    droppyLog('Dump' + from + ': "' + text + '"');
+  else if (roll < 0.55 && droppyDripsFromOthers().length) {
+    const others = droppyDripsFromOthers();
+    const w = others[Math.floor(Math.random() * others.length)];
+    const text = w.text;
+    const from = w.name ? ' from ' + w.name : '';
+    droppyLog('Drip' + from + ': "' + text + '"');
     droppy.quote = text; droppyPersist(); droppyRender(); droppySetEmote(null);
   } else if (roll < 0.65) droppySay(droppyPick('dumpprompt'), true);
   else droppyRender();

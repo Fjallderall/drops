@@ -1057,7 +1057,8 @@ const realSearches = searches.filter(s => String(s.ignored).toLowerCase() !== 'y
 // DROPPY (digital pet) — shared text pools and player dumps
 // ----------------------------------------------------------------
 
-/** Public: text pools from DroppyContent plus the latest visible dumps (text and pet name only). */
+/** Public: text pools from DroppyContent plus the latest visible drips (text and signature only).
+ *  Drips are called dumps in the code and the Sheet (tab DroppyDumps); players see "drips". */
 function handleDroppyContent_() {
   const content = {};
   readSheetAsObjects_(SHEETS.DROPPY_CONTENT).forEach(r => {
@@ -1069,32 +1070,32 @@ function handleDroppyContent_() {
   const dumps = readSheetAsObjects_(SHEETS.DROPPY_DUMPS)
     .filter(r => String(r.hidden).toLowerCase() !== 'yes' && String(r.text || '').trim())
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-    .slice(0, 40)
+    .slice(0, 100)   // "Fetch drip" picks from these, minus the player's own
     .map(r => ({ text: String(r.text), name: droppyDumpSignature_(r.name, r.author), timestamp: r.timestamp }));
   return { content: content, dumps: dumps };
 }
 
-/** How a dump is signed everywhere: "[name of pet] - [name of logged in character]". */
+/** How a drip is signed everywhere: "[name of pet] - [name of logged in character]". */
 function droppyDumpSignature_(petName, login) {
   const pet = String(petName || '').trim() || 'DR0PPy';
   return pet + ' - ' + String(login || '').trim();
 }
 
 /**
- * Stores a dump (max 144 characters, one per author per 30 seconds).
- * A dump is also dropped into the datalake as a normal drop (stream "dump"),
+ * Stores a drip (max 144 characters, one per author per 30 seconds).
+ * A drip is also dropped into the datalake as a normal drop (stream "drip"),
  * signed with the pet's name and the login, so it shows up in Dive for everyone.
  */
 function handleDroppyDump_(body) {
   const text = String(body.text || '').trim().slice(0, 144);
   const author = String(body.author || '').trim().slice(0, 60);
-  if (!text) return { error: 'Empty dump.' };
+  if (!text) return { error: 'Empty drip.' };
   if (!author) return { error: 'Missing author.' };
   const rows = readSheetAsObjects_(SHEETS.DROPPY_DUMPS);
   const now = Date.now();
   for (let i = rows.length - 1; i >= 0 && i >= rows.length - 50; i--) {
     if (rows[i].author === author && now - new Date(rows[i].timestamp).getTime() < 30000) {
-      return { error: 'Wait a moment before dumping again.' };
+      return { error: 'Wait a moment before dripping again.' };
     }
   }
   const petName = String(body.name || '').slice(0, 16);
@@ -1103,9 +1104,9 @@ function handleDroppyDump_(body) {
   ]));
   handlePushDrop_({
     author: droppyDumpSignature_(petName, author),
-    title: 'Dump',
+    title: 'Drip',
     content: text,
-    streams: 'dump',
+    streams: 'drip',
     source: 'droppy',
   });
   return { ok: true };
