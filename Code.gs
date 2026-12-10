@@ -119,7 +119,7 @@ SEARCH_LOG: {
 };
 
 /** Optional: folder ID (Google Drive) to store pushed photos. Leave blank to skip photo storage. */
-const PHOTO_FOLDER_ID = 'ICmIv1YGTtnMlBF0vLwKgra52';
+const PHOTO_FOLDER_ID = '1ZiN-w5-ICmIv1YGTtnMlBF0vLwKgra52';
 
 // ----------------------------------------------------------------
 // ENTRY POINTS
