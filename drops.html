@@ -602,8 +602,8 @@
         <span class="theme-switch-track"></span>
         <span class="theme-switch-label" id="theme-label">Light mode</span>
       </label>
-      <div class="menu-label privacy-heading">DR-0-PPY</div>
-      <input type="text" id="settings-droppy-name" class="settings-name-input" maxlength="16" autocomplete="off" aria-label="DR-0-PPY's name" onchange="droppySetNameFromSettings(this)" />
+      <div class="menu-label privacy-heading">DR0PPy</div>
+      <input type="text" id="settings-droppy-name" class="settings-name-input" maxlength="16" autocomplete="off" aria-label="DR0PPy's name" onchange="droppySetNameFromSettings(this)" />
       <div class="menu-label privacy-heading">Privacy</div>
       <p class="privacy-note" id="privacy-note"></p>
       <label class="privacy-label" for="privacy-agree-toggle">
@@ -648,9 +648,9 @@
     <section id="screen-home" class="screen" aria-labelledby="home-heading">
       <div id="ic-date-banner" class="ic-date-banner">In-game date: —</div>
 
-      <button class="droppy-home" id="droppy-home" onclick="navigateTo('droppy')" aria-label="Open DR-0-PPY">
+      <button class="droppy-home" id="droppy-home" onclick="navigateTo('droppy')" aria-label="Open DR0PPy">
         <span class="droppy-home-face" id="droppy-home-face" aria-hidden="true">(^_^)</span>
-        <span class="droppy-home-body"><span class="droppy-home-top" id="droppy-home-top">DR-0-PPY</span><br><span class="droppy-home-line" id="droppy-home-line"></span></span>
+        <span class="droppy-home-body"><span class="droppy-home-top" id="droppy-home-top">DR0PPy</span><br><span class="droppy-home-line" id="droppy-home-line"></span></span>
       </button>
 
       <div class="bracket-label"><span class="b">[</span> UPLINK <span class="b">]</span></div>
@@ -798,15 +798,15 @@
 
     <!-- ══════════════════════════ SCREEN: DROPPY ══════════════════════════ -->
     <section id="screen-droppy" class="screen" aria-labelledby="droppy-heading">
-      <div class="bracket-label"><span class="b">[</span> <span id="droppy-heading">DR-0-PPY</span> <span class="b">]</span></div>
+      <div class="bracket-label"><span class="b">[</span> <span id="droppy-heading">DR0PPy</span> <span class="b">]</span></div>
       <div class="droppy-panel" id="droppy-panel">
         <div class="droppy-head">
-          <button class="droppy-name" id="droppy-name" onclick="droppyStartRename()" aria-label="DR-0-PPY's name. Tap to rename">DR-0-PPY</button>
+          <button class="droppy-name" id="droppy-name" onclick="droppyStartRename()" aria-label="DR0PPy's name. Tap to rename">DR0PPy</button>
           <input type="text" id="droppy-name-input" class="droppy-name-input" maxlength="16" style="display:none" aria-label="New name" onblur="droppySaveName()" onkeydown="droppyRenameKey(event)" />
           <div class="droppy-mood" id="droppy-mood" aria-live="polite"></div>
         </div>
         <div class="droppy-emote-frame" id="droppy-emote" aria-hidden="true"></div>
-        <button class="droppy-face" id="droppy-face" onclick="droppyAffection()" aria-label="Pet DR-0-PPY"></button>
+        <button class="droppy-face" id="droppy-face" onclick="droppyAffection()" aria-label="Pet DR0PPy"></button>
         <div class="droppy-quote" id="droppy-quote" aria-live="polite"></div>
         <div class="droppy-badges" id="droppy-badges"></div>
         <div class="droppy-stats" id="droppy-stats" role="img" aria-label=""></div>
@@ -816,18 +816,18 @@
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('play')">Play</button>
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('rest')">Rest</button>
         </div>
-        <div class="droppy-hint">Save and push drops to feed DR-0-PPY. It sleeps from 20:00 to 11:00.</div>
+        <div class="droppy-hint">Save and push drops to feed DR0PPy. It sleeps from 20:00 to 11:00.</div>
       </div>
 
       <div class="field">
         <label for="droppy-dump">Dump into the lake</label>
         <input type="text" id="droppy-dump" maxlength="144" placeholder="Dump anything here..." oninput="droppyDumpCount()" />
-        <div class="droppy-hint"><span id="droppy-dump-count">144</span> left · Dumps end up in the lake too, signed with DR-0-PPY's name and your login.</div>
+        <div class="droppy-hint"><span id="droppy-dump-count">144</span> left · Dumps end up in the lake too, signed with DR0PPy's name and your login.</div>
       </div>
       <button class="btn btn-secondary" id="droppy-dump-send" onclick="droppySendDump()">Dump</button>
       <div id="droppy-dump-status" class="status-bar" style="margin-top:var(--gap)"></div>
 
-      <div class="section-heading">DR-0-PPY's log</div>
+      <div class="section-heading">DR0PPy's log</div>
       <div class="droppy-log" id="droppy-log"></div>
     </section>
 
@@ -847,7 +847,7 @@
         <p>Drops lets you jot down field notes ("drops"), tag them with streams
         (topics), and push them to the shared datalake so other participants and
         the crew can find them again. You can dive (search) the whole datalake by
-        keyword or stream. DR-0-PPY, a small digital pet, lives on what you drop.</p>
+        keyword or stream. DR0PPy, a small digital pet, lives on what you drop.</p>
       </div>
 
       <div class="help-section">
@@ -868,9 +868,9 @@
         new phone or browser (photos and drops you never pushed cannot come back).</p>
         <p><strong>5. Home:</strong> crew broadcasts ("Uplink") and the last hour of
         datalake activity ("Ripple feed").</p>
-        <p><strong>6. DR-0-PPY:</strong> feed it with your drops. Dump up to 144
-        characters into the lake from its tab; a dump is signed with DR-0-PPY's name
-        and your login, and that signature is public. DR-0-PPY sleeps between 2000 and
+        <p><strong>6. DR0PPy:</strong> feed it with your drops. Dump up to 144
+        characters into the lake from its tab; a dump is signed with DR0PPy's name
+        and your login, and that signature is public. DR0PPy sleeps between 2000 and
         1100.</p>
       </div>
 
@@ -902,7 +902,7 @@
         you push, copies of your private drops (see Privacy), your login every few
         minutes while the app is open (so the crew can see who is online), your
         searches in Dive together with your login, and dumps. Home, Dive, uplinks
-        and DR-0-PPY fetch from the backend.</p>
+        and DR0PPy fetch from the backend.</p>
         <p>Backend: a Google Apps Script Web App (<code>Code.gs</code>) on top of a
         Google Sheet, with a small JSON API: <code>doGet</code> for reads and
         <code>doPost</code> for writes; see the file for the routes. Admin-only
@@ -955,7 +955,7 @@
       <span class="nav-icon" aria-hidden="true">▤<span class="nav-badge" id="nav-lake-badge" style="display:none"></span></span>Lakes
     </button>
     <button class="nav-btn" data-screen="droppy" onclick="navigateTo('droppy')">
-      <span class="nav-icon" aria-hidden="true">◉</span>DR-0-PPY
+      <span class="nav-icon" aria-hidden="true">◉</span>DR0PPy
     </button>
   </nav>
 
@@ -2646,7 +2646,7 @@ const TUTORIAL_STEPS = [
   { screen: 'new',    title: 'New',    text: 'Write what you found and add streams so others can find it. Save keeps it in My Lake. Save & push drops it into the Public Lake.' },
   { screen: 'dive',   title: 'Dive',   text: 'Search every drop that has been pushed. Leave the search empty to scroll through all of them.' },
   { screen: 'lake',   title: 'Lakes',  text: 'My Lake holds your own drops. Pushed drops are listed under Public Lake. Edit or push from here.' },
-  { screen: 'droppy', title: 'DR-0-PPY', text: 'Feed it with your drops. Dump anything else into the lake from here.' },
+  { screen: 'droppy', title: 'DR0PPy', text: 'Feed it with your drops. Dump anything else into the lake from here.' },
   { screen: 'home',   title: 'More info', text: 'The About screen explains more about this app. Open it with "⌁ drops" at the bottom of any screen, or with About in Settings.' },
 ];
 let tutorialIndex = -1;   // -1 = not running
@@ -2733,15 +2733,17 @@ let droppyPools = JSON.parse(JSON.stringify(DROPPY_POOLS_DEFAULT));
 function clampPercent(v) { return Math.max(0, Math.min(100, v)); }
 
 /** The pet's name until the player renames it. Devices that still hold the first default "DROPPY" are moved over on load. */
-const DROPPY_DEFAULT_NAME = 'DR-0-PPY';
-const DROPPY_OLD_DEFAULT_NAME = 'DROPPY';
+// The pet's name is always stored in upper case (see droppySetName), so the default is too.
+const DROPPY_DEFAULT_NAME = 'DR0PPY';
+// Earlier default names: a stored name that is exactly one of these becomes the current default.
+const DROPPY_OLD_DEFAULT_NAMES = ['DROPPY', 'DR-0-PPY'];
 function droppyLoad() {
   droppy = { name: DROPPY_DEFAULT_NAME, stats: { food: 80, energy: 80, mood: 80 }, lastChecked: Date.now(), log: [], quote: '', fedIds: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_DROPPY + state.username) || 'null');
     if (raw && raw.stats) droppy = Object.assign(droppy, raw);
     if (raw && raw.last && !raw.lastChecked) droppy.lastChecked = raw.last; // saved by the first version, which called it 'last'
-    if (droppy.name === DROPPY_OLD_DEFAULT_NAME) droppy.name = DROPPY_DEFAULT_NAME;
+    if (DROPPY_OLD_DEFAULT_NAMES.indexOf(droppy.name) !== -1) droppy.name = DROPPY_DEFAULT_NAME;
   } catch (err) {}
   droppyDecay();
   droppyApplyContent(cacheGet('droppy_content') && cacheGet('droppy_content').data);

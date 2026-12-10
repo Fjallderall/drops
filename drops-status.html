@@ -224,7 +224,7 @@
       <div id="stream-tiles" class="tiles"></div>
       <div class="panel-title">[ Current waves ]</div>
       <div id="uplink-container"></div>
-      <div class="panel-title" style="margin-top:20px">[ DR-0-PPY ]</div>
+      <div class="panel-title" style="margin-top:20px">[ DR0PPy ]</div>
       <div id="droppy-box" class="droppy-box" role="status">
         <div class="droppy-face" id="droppy-face"></div>
         <div class="droppy-mood" id="droppy-mood"></div>
@@ -639,7 +639,7 @@ async function renderDroppy(recentItems) {
   const isAsleep = hour >= 20 || hour < 11;
   if (isAsleep && (tier === 'struggling' || tier === 'urgent')) tier = 'ok';
   const emote = { thriving: '^_^', ok: '-_-', struggling: 'u_u', urgent: 'x_x' }[tier];
-  const labels = { thriving: 'Well fed', ok: isAsleep ? 'Sleeping. DR-0-PPY does not get hungry at night.' : 'Stable', struggling: 'Getting hungry', urgent: 'Starving. No drops or dumps for an hour.' };
+  const labels = { thriving: 'Well fed', ok: isAsleep ? 'Sleeping. DR0PPy does not get hungry at night.' : 'Stable', struggling: 'Getting hungry', urgent: 'Starving. No drops or dumps for an hour.' };
   document.getElementById('droppy-face').textContent = '    .\n   / \\\n  /   \\\n | ' + emote + ' |\n  \\___/';
   document.getElementById('droppy-face').style.opacity = { thriving: 1, ok: 0.85, struggling: 0.65, urgent: 0.5 }[tier];
   document.getElementById('droppy-box').classList.toggle('urgent', tier === 'urgent');
@@ -650,7 +650,7 @@ async function renderDroppy(recentItems) {
     line = '"' + w.text + '"' + (w.name ? '  ·  ' + w.name : '');
   } else {
     const quotes = content && content.content && content.content.quote;
-    if (quotes && quotes.length) line = '"' + quotes[droppyDumpIdx++ % quotes.length].text.replace(/\[name\]/gi, 'DR-0-PPY') + '"';
+    if (quotes && quotes.length) line = '"' + quotes[droppyDumpIdx++ % quotes.length].text.replace(/\[name\]/gi, 'DR0PPy') + '"';
   }
   document.getElementById('droppy-line').textContent = line;
 }
