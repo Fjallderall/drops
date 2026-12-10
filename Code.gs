@@ -1024,7 +1024,7 @@ function handleDroppyContent_() {
 
 /** How a dump is signed everywhere: "[name of pet] - [name of logged in character]". */
 function droppyDumpSignature_(petName, login) {
-  const pet = String(petName || '').trim() || 'DROPPY';
+  const pet = String(petName || '').trim() || 'DR-0-PPY';
   return pet + ' - ' + String(login || '').trim();
 }
 
