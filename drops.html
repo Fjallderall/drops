@@ -482,6 +482,7 @@
   }
 
   /* ── Added: new-drop form ── */
+  .back-btn { margin-bottom: 12px; padding-left: 0; }
   .form-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   .form-head .bracket-label { flex: 1; margin-bottom: 0; }
   .form-hint { font-size: 0.78rem; line-height: 1.5; color: var(--text-muted); margin-bottom: var(--gap); }
@@ -705,6 +706,7 @@
 
     <!-- ══════════════════════════ SCREEN: NEW DROP ══════════════════════════ -->
     <section id="screen-new" class="screen" aria-labelledby="new-heading">
+      <button class="btn btn-ghost btn-sm back-btn" type="button" onclick="goBack('new')">&#8592; Back</button>
       <div class="form-head">
         <div class="bracket-label"><span class="b">[</span> NEW DROP <span class="b">]</span></div>
         <button class="btn btn-ghost btn-sm" type="button" onclick="confirmClearForm()">Clear</button>
@@ -837,7 +839,7 @@
 
     <!-- ══════════════════════════ SCREEN: DROPPY ══════════════════════════ -->
     <section id="screen-droppy" class="screen" aria-labelledby="droppy-heading">
-      <button class="btn btn-ghost btn-sm" onclick="droppyGoBack()" style="margin-bottom:12px;padding-left:0">&#8592; Back</button>
+      <button class="btn btn-ghost btn-sm back-btn" type="button" onclick="goBack('droppy')">&#8592; Back</button>
       <div class="bracket-label"><span class="b">[</span> <span id="droppy-heading">DR0PPy</span> <span class="b">]</span></div>
       <div class="droppy-panel" id="droppy-panel">
         <div class="droppy-head">
@@ -1264,8 +1266,8 @@ function showScreen(name) {
   document.getElementById('screen-' + name).classList.add('active');
 }
 
-function navigateTo(name) {
-  if (name === 'droppy') droppyRememberReturnScreen();
+function navigateTo(name, isGoingBack) {
+  if (!isGoingBack) rememberReturnScreen(name);
   showScreen(name);
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
 
@@ -3048,14 +3050,21 @@ function droppyFeed(kind, noteId) {
   if (document.getElementById('screen-droppy').classList.contains('active')) { droppyRender(); droppySetEmote(line.emoticon); droppyReact(line.kind, line.emoticon); }
 }
 
-/* ── Back arrow: returns to the screen DR0PPy was opened from (Home card, nav, Feed data...) ── */
-let droppyReturnScreen = 'home';
-function droppyRememberReturnScreen() {
+/* ── Back arrow: screens with a Back button return to the screen they were opened from ── */
+const returnScreens = { droppy: 'home', new: 'home' };
+function rememberReturnScreen(target) {
+  if (!(target in returnScreens)) return;
   const current = document.querySelector('.screen.active');
-  const name = current ? current.id.replace('screen-', '') : '';
-  if (['home', 'new', 'dive', 'lake'].indexOf(name) !== -1) droppyReturnScreen = name;
+  const from = current ? current.id.replace('screen-', '') : '';
+  if (from && from !== target) returnScreens[target] = from;
 }
-function droppyGoBack() { navigateTo(droppyReturnScreen); }
+function goBack(fromScreen) {
+  const destination = returnScreens[fromScreen] || 'home';
+  returnScreens[fromScreen] = 'home';
+  // Going back resets the destination's own return, so two screens never bounce between each other
+  if (destination in returnScreens) returnScreens[destination] = 'home';
+  navigateTo(destination, true);
+}
 
 /* ── Rename ── */
 function droppyStartRename() {
