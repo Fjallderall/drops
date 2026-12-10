@@ -952,7 +952,8 @@ const EVENT_NAME       = 'Frontier';  // Cosmetic only, shown nowhere critical y
 /* ================================================================
    1. STATE & STORAGE
    ================================================================ */
-const STORAGE_KEY_NOTES = 'drops_notes_v1';
+const STORAGE_KEY_NOTES = 'drops_notes_v2_';      // + callsign (lower case): notes are kept per callsign
+const STORAGE_KEY_NOTES_LEGACY = 'drops_notes_v1'; // old shared list for the whole browser, moved per callsign on login
 const STORAGE_KEY_USER  = 'drops_username_v1';
 const STORAGE_KEY_THEME = 'drops_theme_v1';
 const STORAGE_KEY_SESSION = 'drops_session_v1';
@@ -971,11 +972,34 @@ let pendingPhotoDataUrl = null;
 let photoReadyPromise = null;
 let diveSelectedStreams = new Set();
 
+/** The storage key for one callsign's notes. Lower case so "Flavius" and "flavius" share a list. */
+function notesStorageKey(callsign) {
+  return STORAGE_KEY_NOTES + String(callsign || '').trim().toLowerCase();
+}
+
+/** Older versions kept every callsign's notes in one list. The first time a callsign
+    logs in, its own notes are moved out of that list; other callsigns' notes stay in
+    it until they log in themselves. */
+function migrateLegacyNotes(callsign) {
+  const callsignLower = String(callsign || '').trim().toLowerCase();
+  const legacyRaw = localStorage.getItem(STORAGE_KEY_NOTES_LEGACY);
+  if (legacyRaw === null) return;
+  const legacyNotes = JSON.parse(legacyRaw);
+  const ownNotes = legacyNotes.filter(note => String(note.author || '').trim().toLowerCase() === callsignLower);
+  if (!ownNotes.length) return;
+  const remainingNotes = legacyNotes.filter(note => !ownNotes.includes(note));
+  // Write the new copy first; only then shrink the old list, so a failure never loses notes.
+  localStorage.setItem(notesStorageKey(callsign), JSON.stringify(ownNotes));
+  if (remainingNotes.length) localStorage.setItem(STORAGE_KEY_NOTES_LEGACY, JSON.stringify(remainingNotes));
+  else localStorage.removeItem(STORAGE_KEY_NOTES_LEGACY);
+}
+
 function loadNotes() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_NOTES);
+    if (localStorage.getItem(notesStorageKey(state.username)) === null) migrateLegacyNotes(state.username);
+    const raw = localStorage.getItem(notesStorageKey(state.username));
     state.notes = raw ? JSON.parse(raw) : [];
-    state.freshStorage = raw === null; // nothing was ever stored here: a new phone, browser or address
+    state.freshStorage = raw === null; // this callsign never stored a drop here: a new phone, browser or address
   } catch (err) {
     state.notes = [];
   }
@@ -985,7 +1009,7 @@ function loadNotes() {
     photos) it warns the user instead of silently losing data. */
 function saveNotes() {
   try {
-    localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(state.notes));
+    localStorage.setItem(notesStorageKey(state.username), JSON.stringify(state.notes));
     state.freshStorage = false;
     return true;
   } catch (err) {

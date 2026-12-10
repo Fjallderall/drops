@@ -213,6 +213,9 @@ function doPost(e) {
       case 'heartbeat':
         result = handleHeartbeat_(body);
         break;
+      case 'markDropDeleted':
+        result = handleMarkDropDeleted_(body);
+        break;
       case 'reconcileDeleted':
         result = handleReconcileDeleted_(body);
         break;
@@ -405,6 +408,20 @@ function handlePushDrop_(body) {
   const id = body.id || Utilities.getUuid();
   const now = new Date();
 
+  // A retried push (the first response was lost, but the row was written) must not
+  // create a second row. If this id is already in the Drops sheet, answer as if
+  // the push just succeeded and return the stored values.
+  const existingDrop = findDropById_(sheet, id);
+  if (existingDrop) {
+    return {
+      ok: true,
+      id: id,
+      photoDriveUrl: existingDrop.photoDriveUrl,
+      icdatetime: existingDrop.icdatetime,
+      duplicate: true,
+    };
+  }
+
   let photoDriveUrl = '';
   if (body.photoDataUrl && PHOTO_FOLDER_ID) {
     photoDriveUrl = savePhotoToDrive_(body.photoDataUrl, id);
@@ -438,6 +455,27 @@ function handlePushDrop_(body) {
   logSheet.appendRow(sanitizeRow_([now.toISOString(), body.author || '', id, source]));
 
   return { ok: true, id: id, photoDriveUrl: photoDriveUrl, icdatetime: icDatetime.toISOString() };
+}
+
+/** Looks up a drop by id in the Drops sheet. Returns its stored IC datetime and
+    photo url, or null when the id is not there yet. */
+function findDropById_(sheet, id) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return null;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const idCol = headers.indexOf('id');
+  const icDatetimeCol = headers.indexOf('icdatetime');
+  const photoCol = headers.indexOf('photoDriveUrl');
+  const rows = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][idCol]) === String(id)) {
+      return {
+        icdatetime: icDatetimeCol === -1 ? '' : String(rows[i][icDatetimeCol]),
+        photoDriveUrl: photoCol === -1 ? '' : String(rows[i][photoCol] || ''),
+      };
+    }
+  }
+  return null;
 }
 
 function savePhotoToDrive_(dataUrl, dropId) {

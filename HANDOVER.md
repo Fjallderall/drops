@@ -18,13 +18,18 @@
 - **Colour themes**: blue, green, orange, magenta, red, purple, each with a full dark and light palette (`ACCENTS` in the script: accent plus page, surface, border and text tints, all at least 4.5:1). Chosen from the display menu (half-circle button, top right, next to refresh), which also holds the light/dark switch. A red accent turns the delete button into an outlined one so it does not look like the primary button.
 - **Header/a11y**: refresh is an icon on Home and Dive only; theme toggle moved to Home; pinch zoom allowed; muted text colour darkened for contrast; drop cards respond to Enter/Space; "release" wording is now "push".
 
-## Open items (decide next)
-1. `Code.gs`: `pushDrop` appends without checking `id`, so a retried push whose first response was lost creates a duplicate row. A check on the id column would fix it (needs a redeploy).
-2. `Code.gs`: `markDropDeleted` is called by the app but not routed in `doPost`, so it always answers "Unknown action". `reconcileDeleted` covers it.
-3. Mirror rows that were already wrongly marked deleted (before the fresh-storage guard) have `deletedAt` set in the PrivateMirror sheet; clearing that cell restores them in the admin view.
-4. Notes are stored per browser and not per callsign (`drops_notes_v1`); two callsigns on one device share them.
-5. Apps Script URL and the shared password are readable in the public page source (known, accepted).
-6. Not touched yet: `drops-admin.html` and `drops-status.html` have no colour themes and no offline handling.
+## Open items
+1. Mirror rows that were already wrongly marked deleted (before the fresh-storage guard) have `deletedAt` set in the PrivateMirror sheet; clearing that cell restores them in the admin view. Manual, Rose.
+2. Apps Script URL and the shared password are readable in the public page source (known, accepted).
+3. Not touched yet: `drops-admin.html` and `drops-status.html` have no colour themes and no offline handling.
+4. Clasp / GitHub Action to deploy `Code.gs` (see Latest changes); not decided.
+5. Rose still has to redeploy `Code.gs` (see below) and wipe the old `PrivateMirror` tab by hand.
+
+## Done in the follow-up round (10-12-2026)
+- `Code.gs` `handlePushDrop_` is idempotent: if the `id` is already in the Drops sheet it answers `ok` with `duplicate: true` and the stored IC datetime and photo url, and writes nothing (helper `findDropById_`). A retried push no longer creates a second row. **Needs a redeploy.**
+- `Code.gs` `doPost` routes `markDropDeleted` to `handleMarkDropDeleted_`. **Needs a redeploy.**
+- Notes are stored per callsign: `drops_notes_v2_<callsign lower case>` (`notesStorageKey`). On login `migrateLegacyNotes` moves that callsign's notes out of the old shared `drops_notes_v1` list (matched on author, case-insensitive); other callsigns' notes stay in the old list until they log in; it is removed when empty. `freshStorage` is now per callsign. One edge: a legacy list that was an empty `[]` counts as fresh, so the first reconcile for that callsign is skipped; `markDropDeleted` now covers deletions anyway.
+- Service worker cache bumped to `drops-shell-v3`.
 
 ## Latest changes (10-12-2026)
 - Settings menu has "Reset app on this device": clears all `drops_*` localStorage, caches and the service worker, then reloads; nothing is sent to or removed from the Sheet.
@@ -34,7 +39,7 @@
 - Whispers are renamed to dumps everywhere (Sheet tab `DroppyDumps`, action `droppyDump`, type `dumpprompt`, stream `dump`).
 - Wish: Claude should be able to edit the Google Apps Script itself (idea: a GitHub Action with clasp that deploys `Code.gs` on every push; needs Rose to enable the Apps Script API, run `clasp login` once and add the credentials as a GitHub secret). Not decided or built.
 - Test scripts used so far live in /tmp and are lost with the session; `t5` was outdated after the dump rename.
-- **Rose still has to redeploy Code.gs** (withdrawMirror, droppyDump, droppyContent with dumps and timestamps) and wipe the old `PrivateMirror` tab by hand.
+- Redeploy of `Code.gs` is needed for: withdrawMirror, droppyDump, droppyContent with dumps and timestamps, idempotent pushDrop, markDropDeleted routing.
 
 ## Private drops: IC warning and sharing (since this change)
 Private (unpushed) drops used to be mirrored silently to the admin-only `PrivateMirror` sheet. Now the app shows a one-time in-character warning at the first login per callsign ("Heads up: this is an IC app with IC information, and it can be stolen IC. Drops you keep private are copied to where the organisers can read them, as part of the game..."), single button "Understood". Until that button is pressed nothing is mirrored (closing the dialog another way asks again next login). After it, sharing is on; the Settings menu (top right, was the display menu) has a Privacy checkbox to switch it off. Switching off calls the new backend action `withdrawMirror` (deletes that author's PrivateMirror rows, retried when offline). Stored per callsign per device (`drops_share_private_v1_<callsign>`: 1 / 0 / missing). Copies made earlier by the old silent version are NOT removed automatically: Rose wipes the `PrivateMirror` tab by hand. Requests to delete all data go to the organisers; the app says "the organisers" rather than a personal name (public page). **Needs a redeploy of Code.gs** for `withdrawMirror`. Open question: does the admin page still need `PrivateMirror`?
