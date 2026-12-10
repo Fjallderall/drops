@@ -537,7 +537,9 @@
   .droppy-face { display: block; width: 100%; background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.15; text-align: center; cursor: pointer; padding: 6px 0; min-height: 44px; transition: opacity 0.4s; }
   .droppy-panel.droppy-urgent .droppy-face { color: var(--danger); }
   /* DR0PPy moves with the lines from the Sheet (droppyReact sets data-anim on the button). */
-  .droppy-face { position: relative; }
+  /* The drop jumps and puffs up beyond its own box: leave headroom and never clip it. */
+  .droppy-face { position: relative; padding-top: 34px; }
+  .droppy-face svg { overflow: visible; }
   .droppy-body, .droppy-mouth { transform-box: fill-box; transform-origin: 50% 100%; }
   .droppy-mouth { transform-origin: 50% 50%; }
   .droppy-ring { fill: none; stroke: var(--text); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; }
@@ -569,7 +571,7 @@
   @keyframes droppy-dive { 0%, 100% { transform: translateY(0) scale(1, 1); } 35%, 55% { transform: translateY(26px) scale(0.92, 0.9); } }
   @keyframes droppy-ring { 0% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.9); } }
   @keyframes droppy-puff { 0%, 100% { transform: scale(1, 1); } 30%, 60% { transform: scale(1.13, 1.1); } 45% { transform: scale(1.1, 1.13); } }
-  @keyframes droppy-hop { 0%, 45%, 100% { transform: translateY(0) scale(1, 1); } 12% { transform: translateY(-34px) scale(0.94, 1.06); } 22% { transform: translateY(0) scale(1.08, 0.92); } 34% { transform: translateY(-22px) scale(0.96, 1.04); } }
+  @keyframes droppy-hop { 0%, 45%, 100% { transform: translateY(0) scale(1, 1); } 12% { transform: translateY(-26px) scale(0.94, 1.06); } 22% { transform: translateY(0) scale(1.08, 0.92); } 34% { transform: translateY(-18px) scale(0.96, 1.04); } }
   @keyframes droppy-sleep { 0%, 100% { transform: scale(1, 1); } 20%, 80% { transform: scale(1.08, 0.84); } 50% { transform: scale(1.1, 0.82); } }
   @keyframes droppy-peek { 0%, 100% { transform: translateY(0) rotate(0); } 30%, 70% { transform: translateY(7px) rotate(-5deg); } }
   @keyframes droppy-float { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34px); } }
