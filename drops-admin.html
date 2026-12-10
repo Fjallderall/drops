@@ -154,11 +154,12 @@
     <div>
       <h1>Drops // Admin</h1>
       <div class="sub" id="overview-sub">—</div>
+      <div class="sub" id="last-refreshed" role="status"></div>
     </div>
     <div class="display-controls">
       <div class="swatch-row" id="swatch-row" role="radiogroup" aria-label="Colour theme"></div>
       <button class="btn btn-secondary btn-sm" id="theme-btn" onclick="toggleTheme()">Light mode</button>
-      <button class="btn btn-secondary btn-sm" onclick="refreshAll()">Refresh</button>
+      <button class="btn btn-secondary btn-sm" onclick="refreshAll(this)">Refresh</button>
     </div>
   </div>
 
@@ -379,6 +380,7 @@ async function handleAdminLogin() {
     document.getElementById('app-view').style.display = 'block';
     applyOverview(data);
     setView('overview');
+    startAutoRefresh();
   } catch (err) {
     showLoginStatus('error', 'Login failed — ' + err.message);
   }
@@ -422,26 +424,65 @@ function setView(name) {
 /* ================================================================
    OVERVIEW / PUSHES / SEARCHES
    ================================================================ */
-async function refreshAll() {
-  const btn = event ? event.target : null;
-  if (btn) { btn.disabled = true; btn.textContent = 'Refreshing...'; }
+const AUTO_REFRESH_SECONDS = 60;   // how often the admin page pulls in fresh data by itself
+let refreshInFlight = false;
+let lastRefreshAt = 0;
+let offgDirty = false;             // true while the OffG form holds typing that is not saved yet
 
+/** Refreshes the Overview/Pushes/Searches tables and whichever other tab is open.
+    `manual` (the Refresh button) shows errors in an alert; the automatic refresh stays quiet:
+    no "Loading..." flashes, and the OffG form is left alone while it holds unsaved typing. */
+async function refreshAdminData(manual) {
+  if (refreshInFlight || !adminKey) return;
+  refreshInFlight = true;
   try {
     const data = await apiReadAdmin('adminOverview', adminKey);
     if (data.error) throw new Error(data.error);
     applyOverview(data);
-
-    // Also refresh whichever tab is currently open — applyOverview() only
-    // touches the Overview/Pushes/Searches tables, not Uplinks or OffG.
-    const activeTab = document.querySelector('.tab-btn.active');
-    const activeView = activeTab ? activeTab.dataset.view : 'overview';
-    if (activeView === 'uplinks') await renderUplinksList();
-    if (activeView === 'offg') await renderOffg();
+    await refreshActiveView(!manual);
+    lastRefreshAt = Date.now();
+    showLastRefreshed(true);
   } catch (err) {
-    alert('Refresh failed: ' + err.message);
+    showLastRefreshed(false);
+    if (manual) alert('Refresh failed: ' + err.message);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Refresh'; }
+    refreshInFlight = false;
   }
+}
+
+/** applyOverview() only touches the Overview/Pushes/Searches tables, so the other tabs fetch their own data. */
+async function refreshActiveView(quiet) {
+  const activeTab = document.querySelector('.tab-btn.active');
+  const activeView = activeTab ? activeTab.dataset.view : 'overview';
+  if (activeView === 'uplinks') await renderUplinksList(quiet);
+  if (activeView === 'surfaced') await renderSurfaced(quiet);
+  if (activeView === 'publiclake') await renderPublicLake(quiet);
+  if (activeView === 'offg' && !(quiet && offgDirty)) await renderOffg();
+}
+
+function showLastRefreshed(ok) {
+  const now = new Date();
+  document.getElementById('last-refreshed').textContent =
+    (ok ? 'Updated ' : 'Update failed, last success ') + (ok || !lastRefreshAt ? pad2(now.getHours()) + ':' + pad2(now.getMinutes())
+      : pad2(new Date(lastRefreshAt).getHours()) + ':' + pad2(new Date(lastRefreshAt).getMinutes())) +
+    ' · refreshes every ' + AUTO_REFRESH_SECONDS + ' s';
+}
+
+async function refreshAll(button) {
+  if (button) { button.disabled = true; button.textContent = 'Refreshing...'; }
+  try { await refreshAdminData(true); }
+  finally { if (button) { button.disabled = false; button.textContent = 'Refresh'; } }
+}
+
+/** Starts the automatic refresh after login. Pauses while the tab is hidden and catches up when it is shown again. */
+function startAutoRefresh() {
+  lastRefreshAt = Date.now();
+  showLastRefreshed(true);
+  setInterval(() => { if (!document.hidden) refreshAdminData(false); }, AUTO_REFRESH_SECONDS * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - lastRefreshAt > AUTO_REFRESH_SECONDS * 1000) refreshAdminData(false);
+  });
+  document.getElementById('view-offg').addEventListener('input', () => { offgDirty = true; });
 }
 
 function applyOverview(data) {
@@ -500,9 +541,9 @@ async function postUplink() {
   }
 }
 
-async function renderUplinksList() {
+async function renderUplinksList(quiet) {
   const container = document.getElementById('uplinks-list');
-  container.innerHTML = 'Loading...';
+  if (!quiet) container.innerHTML = 'Loading...';
   try {
     const data = await apiGet('uplinks', {});
     const items = data.results || [];
@@ -517,7 +558,7 @@ async function renderUplinksList() {
       </div>
     `).join('');
   } catch (err) {
-    container.innerHTML = '<div class="sub">Failed to load broadcasts.</div>';
+    if (!quiet) container.innerHTML = '<div class="sub">Failed to load broadcasts.</div>';
   }
 }
 
@@ -562,6 +603,7 @@ document.getElementById('offg-sheet-url').value = latestOffg.sheetUrl || '';
   ignoredSourcesList = data.ignoredSources || [];
   renderIgnoredList();
   renderOffgLinksDisplay(latestOffg);
+  offgDirty = false;
 }
 
 async function renderUndertow() {
@@ -588,13 +630,16 @@ async function renderUndertow() {
     : '<tr><td colspan="8">No mirrored drops yet.</td></tr>';
 }
 
-async function renderSurfaced() {
+async function renderSurfaced(quiet) {
   const body = document.getElementById('surfaced-body');
-  body.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
+  if (!quiet) body.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
 
   const data = await apiReadAdmin('onlineUsers', adminKey);
 
-  if (data.error) { body.innerHTML = '<tr><td colspan="3">' + escapeHtml(data.error) + '</td></tr>'; return; }
+  if (data.error) {
+    if (!quiet) body.innerHTML = '<tr><td colspan="3">' + escapeHtml(data.error) + '</td></tr>';
+    return;
+  }
 
   const rows = data.results || [];
   body.innerHTML = rows.length
@@ -625,9 +670,9 @@ function formatRelativeTime(iso) {
   return days + ' day' + (days === 1 ? '' : 's') + ' ago';
 }
 
-async function renderPublicLake() {
+async function renderPublicLake(quiet) {
   const body = document.getElementById('publiclake-body');
-  body.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+  if (!quiet) body.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
 
   try {
     const [diveData, streamsData] = await Promise.all([
@@ -638,7 +683,7 @@ async function renderPublicLake() {
     renderPublicLakeChips(streamsData.streams || []);
     applyPublicLakeFilters();
   } catch (err) {
-    body.innerHTML = '<tr><td colspan="5">Failed to load — ' + escapeHtml(err.message) + '</td></tr>';
+    if (!quiet) body.innerHTML = '<tr><td colspan="5">Failed to load — ' + escapeHtml(err.message) + '</td></tr>';
   }
 }
 
