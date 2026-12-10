@@ -502,7 +502,8 @@ function countDroppyMeals(recentItems, dumps) {
 async function renderDroppy(recentItems) {
   let content = null;
   try { content = await apiGet('droppyContent', {}); } catch (err) { /* offline or not deployed: no dumps */ }
-  const dumps = (content && (content.dumps || content.whispers)   // whispers = older deployments) || [];
+  // content.whispers = older deployments
+  const dumps = (content && (content.dumps || content.whispers)) || [];
   const n = countDroppyMeals(recentItems, dumps);
   let tier = n >= 5 ? 'thriving' : n >= 2 ? 'ok' : n >= 1 ? 'struggling' : 'urgent';
   // Droppy sleeps from 20:00 to 11:00 (local time) and does not starve then.
