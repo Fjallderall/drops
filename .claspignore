@@ -1,0 +1,4 @@
+# Only Code.gs and the manifest go to Apps Script; everything else in the repo stays out.
+**/*
+!Code.gs
+!appsscript.json

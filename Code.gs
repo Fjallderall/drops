@@ -176,12 +176,36 @@ function doGet(e) {
   }
 }
 
+/** Write actions the participant app sends. They need the shared passcode (or an admin key). */
+const PLAYER_WRITE_ACTIONS = [
+  'pushDrop', 'logSearch', 'mirrorDrop', 'heartbeat',
+  'markDropDeleted', 'reconcileDeleted', 'withdrawMirror', 'droppyDump',
+];
+
+/**
+ * True when the request may write: it carries the shared passcode, or a valid admin key.
+ * The passcode is read from the Script Property SHARED_PASSWORD (Project Settings >
+ * Script Properties), so it is not in the public repo. While that property is not set,
+ * every request passes, so a deploy never locks the app out before the property exists.
+ * Note: other apps that push drops to this API must send the same `password` field.
+ */
+function hasPlayerAccess_(body) {
+  const sharedPassword = PropertiesService.getScriptProperties().getProperty('SHARED_PASSWORD');
+  if (!sharedPassword) return true;
+  if (String(body.password || '') === sharedPassword) return true;
+  return isValidAdminKey_(body.key);
+}
+
 function doPost(e) {
   try {
     ensureSheets_();
     const body = JSON.parse(e.postData.contents || '{}');
     const action = body.action || '';
     let result;
+
+    if (PLAYER_WRITE_ACTIONS.indexOf(action) !== -1 && !hasPlayerAccess_(body)) {
+      return jsonResponse_({ error: 'Invalid passcode.' });
+    }
 
     switch (action) {
       case 'pushDrop':

@@ -1305,7 +1305,8 @@ async function apiPost(action, body) {
   const res = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, ...body }),
+    // The shared passcode goes with every write; the server checks it (Script Property SHARED_PASSWORD).
+    body: JSON.stringify({ action, password: SHARED_PASSWORD, ...body }),
   });
   return res.json();
 }

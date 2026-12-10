@@ -55,10 +55,14 @@ Not tested: real phones (iOS Safari, Firefox for Android), the live backend, pho
 - `sw.js` cache bumped to `drops-shell-v14`.
 - Tested in headless Chromium: toast pause and resume (fake clock), admin login and all admin reads by POST against a mock (no key in any URL, no errors), chip heights. Not tested: real backend, phones.
 
+## Decisions and fifth round (10-12-2026)
+- Decided: the shared passcode goes with every write (known item 2). `apiPost` in `drops.html` sends `password`; `doPost` in `Code.gs` refuses `PLAYER_WRITE_ACTIONS` (pushDrop, logSearch, mirrorDrop, heartbeat, markDropDeleted, reconcileDeleted, withdrawMirror, droppyDump) unless `password` matches the Script Property `SHARED_PASSWORD` or a valid admin key is sent (`hasPlayerAccess_`). The value is not in the repo; while the property is unset nothing is checked. Other apps that push to this API (larp-chronicle etc.) must now send `password` too. It stays friction, since the passcode is in the page source.
+- Decided: DR-0-PPY sleep hours stay 20:00-11:00; PrivateMirror stays in the admin.
+- Decided: clasp deploy. Built: `.github/workflows/deploy-apps-script.yml`, `appsscript.json` (V8, Europe/Amsterdam, web app as owner, anonymous access), `.claspignore` (only `Code.gs` and the manifest are uploaded). The workflow skips quietly until `CLASPRC_JSON` exists. Setup steps are in README "Deploying Code.gs". Untested: needs Rose's credentials. Compare `appsscript.json` with the manifest in the live project before the first push.
+
 ## Still open for Rose (10-12-2026)
-- Redeploy `Code.gs` (new version of the same deployment) and publish the admin page together; wipe the old `PrivateMirror` tab; clear `deletedAt` cells of rows wrongly marked deleted.
-- Decide: write calls without a key (known item 2), DR-0-PPY sleep hours against the event hours (known item 6), clasp deploy (open item 4), whether the admin still needs `PrivateMirror`.
-- Check `PHOTO_FOLDER_ID` in `Code.gs`: the value looks too short for a Drive folder id.
+- Redeploy `Code.gs` once by hand (or after the clasp setup), set the Script Property `SHARED_PASSWORD`, and publish the admin page together with it; wipe the old `PrivateMirror` tab; clear `deletedAt` cells of rows wrongly marked deleted.
+- clasp setup (README), check `PHOTO_FOLDER_ID` in `Code.gs` (value looks too short for a Drive folder id).
 
 ## Reaction frame above the drop (10-12-2026)
 Like the emoticon frame of the Cyberrat in `Fjallderall/gewoven-notities`, but the drop keeps its face. The face inside the drop shows the mood emoticon (and blinks) as before. A bordered frame above the drop (`#droppy-emote`, `.droppy-emote-frame`) shows the emoticon that comes with a line from the Sheet (any length; it wraps). It is invisible while empty and keeps its space, so nothing jumps. It disappears after `DROPPY_EMOTE_SHOW_MS` (10 s) or when a line without emoticon comes; the Cyberrat keeps its emoticon until the next one, this is deliberately different because the mood face already stays on screen. Urgent tier colours the frame with the danger colour. The old line under the face (`.droppy-reaction`) is gone. A first version without a face in the drop (Cyberrat style, mood in the frame) was built and reverted the same day.
