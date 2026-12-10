@@ -536,6 +536,43 @@
   .droppy-mood { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--text-muted); text-align: right; }
   .droppy-face { display: block; width: 100%; background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 1.4rem; line-height: 1.15; text-align: center; cursor: pointer; padding: 6px 0; min-height: 44px; transition: opacity 0.4s; }
   .droppy-panel.droppy-urgent .droppy-face { color: var(--danger); }
+  /* DR0PPy moves with the lines from the Sheet (droppyReact sets data-anim on the button). */
+  .droppy-face { position: relative; }
+  .droppy-body, .droppy-mouth { transform-box: fill-box; transform-origin: 50% 100%; }
+  .droppy-mouth { transform-origin: 50% 50%; }
+  .droppy-ring { fill: none; stroke: var(--text); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; }
+  .droppy-floater { position: absolute; left: 60%; top: 14%; font-size: 1.3rem; color: var(--text); pointer-events: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .droppy-body { animation: droppy-breathe 4.5s ease-in-out infinite; }
+    .droppy-face[data-anim="lean"] .droppy-body { animation: droppy-lean 1.8s ease-in-out; }
+    .droppy-face[data-anim="ripple"] .droppy-body { animation: droppy-ripple 1.6s ease-in-out; }
+    .droppy-face[data-anim="droop"] .droppy-body { animation: droppy-droop 2.4s ease-in-out; }
+    .droppy-face[data-anim="ponder"] .droppy-body { animation: droppy-ponder 2.2s ease-in-out; }
+    .droppy-face[data-anim="chew"] .droppy-body { animation: droppy-chew 2s ease-in-out; }
+    .droppy-face[data-anim="chew"] .droppy-mouth { animation: droppy-mouth-chew 0.33s ease-in-out 6; }
+    .droppy-face[data-anim="dive"] .droppy-body { animation: droppy-dive 2.2s ease-in-out; }
+    .droppy-face[data-anim="dive"] .droppy-ring { animation: droppy-ring 1.6s ease-out 0.5s; }
+    .droppy-face[data-anim="dive"] .droppy-ring-late { animation-delay: 0.9s; }
+    .droppy-face[data-anim="puff"] .droppy-body { animation: droppy-puff 2.2s ease-in-out; }
+    .droppy-face[data-anim="hop"] .droppy-body { animation: droppy-hop 2s ease-in-out; }
+    .droppy-face[data-anim="sleep"] .droppy-body { animation: droppy-sleep 4.2s ease-in-out; }
+    .droppy-face[data-anim="peek"] .droppy-body { animation: droppy-peek 2.4s ease-in-out; }
+    .droppy-floater { animation: droppy-float 2s ease-out forwards; }
+  }
+  @keyframes droppy-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, 0.98); } }
+  @keyframes droppy-lean { 0%, 100% { transform: rotate(0) translateX(0); } 30%, 70% { transform: rotate(-9deg) translateX(-5px); } }
+  @keyframes droppy-ripple { 0%, 100% { transform: scale(1, 1); } 25% { transform: scale(1.05, 0.95); } 50% { transform: scale(0.97, 1.04); } 75% { transform: scale(1.03, 0.97); } }
+  @keyframes droppy-droop { 0%, 100% { transform: scale(1, 1); } 35%, 75% { transform: scale(1.07, 0.86); } }
+  @keyframes droppy-ponder { 0%, 100% { transform: rotate(0); } 30%, 70% { transform: rotate(6deg); } }
+  @keyframes droppy-chew { 0%, 100% { transform: scale(1, 1); } 20%, 60% { transform: scale(1.04, 0.95); } 40%, 80% { transform: scale(0.99, 1.01); } }
+  @keyframes droppy-mouth-chew { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.35); } }
+  @keyframes droppy-dive { 0%, 100% { transform: translateY(0) scale(1, 1); } 35%, 55% { transform: translateY(26px) scale(0.92, 0.9); } }
+  @keyframes droppy-ring { 0% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.9); } }
+  @keyframes droppy-puff { 0%, 100% { transform: scale(1, 1); } 30%, 60% { transform: scale(1.13, 1.1); } 45% { transform: scale(1.1, 1.13); } }
+  @keyframes droppy-hop { 0%, 45%, 100% { transform: translateY(0) scale(1, 1); } 12% { transform: translateY(-34px) scale(0.94, 1.06); } 22% { transform: translateY(0) scale(1.08, 0.92); } 34% { transform: translateY(-22px) scale(0.96, 1.04); } }
+  @keyframes droppy-sleep { 0%, 100% { transform: scale(1, 1); } 20%, 80% { transform: scale(1.08, 0.84); } 50% { transform: scale(1.1, 0.82); } }
+  @keyframes droppy-peek { 0%, 100% { transform: translateY(0) rotate(0); } 30%, 70% { transform: translateY(7px) rotate(-5deg); } }
+  @keyframes droppy-float { 0% { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34px); } }
   /* Reaction frame above the drop (like the emoticon frame of the Cyberrat in gewoven-notities).
      It is invisible while empty, but keeps its space so nothing jumps when a reaction appears. */
   .droppy-emote-frame {
@@ -2803,45 +2840,116 @@ function droppyPick(poolName) {
   const pool = droppyPools[poolName] && droppyPools[poolName].length ? droppyPools[poolName] : DROPPY_POOLS_DEFAULT[poolName];
   const item = pool[Math.floor(Math.random() * pool.length)];
   const raw = typeof item === 'string' ? item : (item.text || '');
-  return { text: raw.replace(/\[name\]/gi, droppy.name), emoticon: typeof item === 'string' ? null : (item.emoticon || null) };
+  return { text: raw.replace(/\[name\]/gi, droppy.name), emoticon: typeof item === 'string' ? null : (item.emoticon || null), kind: poolName };
 }
 
 /* ── Face and emoticon ── */
 function droppyEmoteFor(tier) { const p = DROPPY_EMOTES[tier]; return p[Math.floor(Math.random() * p.length)]; }
 /* DR0PPy's body: the drop from the event poster, drawn as SVG. The body takes the accent
    colour (the danger colour when urgent, via the button's `color`), the eyes the page
-   background. The mood decides eyes and mouth; `eyesClosed` is the blink. */
-function droppyFaceSvg(tier, eyesClosed) {
-  const stroke = 'stroke="var(--text)"';
+   background. The mood tier sets eyes and mouth; `look` is a short-lived expression that
+   goes with a line from the Sheet (see droppyReact); `eyesClosed` is the blink. */
+function droppyFaceSvg(tier, eyesClosed, look) {
   const ink = 'var(--bg)';
-  const eyes = eyesClosed
+  const closed = eyesClosed || look === 'sleep';
+  // Where the pupils sit: 'side' glances away (thinking), 'down' looks into the lake.
+  const lookX = look === 'side' ? 6 : 0;
+  const lookY = look === 'down' ? 6 : 0;
+  const eyes = closed
     ? `<path d="M41 108q11-9 22 0M77 108q11-9 22 0" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round"/>`
-    : `<circle cx="52" cy="108" r="11" fill="${ink}"/><circle cx="88" cy="108" r="11" fill="${ink}"/>` +
-      (tier === 'urgent' ? '' : `<circle cx="56" cy="104" r="4" fill="var(--text)"/><circle cx="92" cy="104" r="4" fill="var(--text)"/>`);
-  const blush = (tier === 'thriving' || tier === 'ok')
-    ? '<ellipse cx="36" cy="126" rx="8" ry="5" fill="var(--text)" opacity="0.65"/><ellipse cx="104" cy="126" rx="8" ry="5" fill="var(--text)" opacity="0.65"/>' : '';
+    : `<circle cx="${52 + lookX}" cy="${108 + lookY}" r="11" fill="${ink}"/><circle cx="${88 + lookX}" cy="${108 + lookY}" r="11" fill="${ink}"/>` +
+      (tier === 'urgent' ? '' : `<circle cx="${56 + lookX}" cy="${104 + lookY}" r="4" fill="var(--text)"/><circle cx="${92 + lookX}" cy="${104 + lookY}" r="4" fill="var(--text)"/>`);
+  const happy = look === 'happy' || look === 'chew' || look === 'puff';
+  const showBlush = tier === 'thriving' || tier === 'ok' || happy || look === 'sleep';
+  const blushSize = look === 'puff' ? 11 : 8;
+  const blush = showBlush
+    ? `<ellipse cx="36" cy="126" rx="${blushSize}" ry="${blushSize - 3}" fill="var(--text)" opacity="0.65"/><ellipse cx="104" cy="126" rx="${blushSize}" ry="${blushSize - 3}" fill="var(--text)" opacity="0.65"/>` : '';
   const mouths = {
     thriving: 'M60 124q10 11 20 0',
     ok: 'M62 128h16',
     struggling: 'M60 132q10-9 20 0',
     urgent: 'M58 132q4-8 8 0t8 0t8 0',
   };
-  const mouth = `<path d="${mouths[tier] || mouths.ok}" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const lookMouths = {
+    happy: 'M58 122q12 16 24 0',   // wider smile
+    chew: 'M60 126q10 7 20 0',
+    puff: 'M64 128q6 4 12 0',      // small, cheeks are puffed
+    sleep: 'M62 126q8 6 16 0',
+    sad: 'M60 132q10-9 20 0',
+    down: 'M63 128h14',
+    side: 'M62 128q8 3 16 0',
+  };
+  const mouthPath = lookMouths[look] || mouths[tier] || mouths.ok;
+  const mouth = `<g class="droppy-mouth"><path d="${mouthPath}" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>`;
   const sparkle = tier === 'thriving' ? '<path d="M124 28v16M116 36h16" stroke="var(--text)" stroke-width="4" stroke-linecap="round"/>' : '';
-  const sweat = tier === 'struggling' || tier === 'urgent' ? '<path d="M112 70c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14Z" fill="var(--text)" opacity="0.7"/>' : '';
+  const sweat = (tier === 'struggling' || tier === 'urgent' || look === 'sad') ? '<path d="M112 70c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14Z" fill="var(--text)" opacity="0.7"/>' : '';
   return '<svg viewBox="0 0 140 160" width="120" height="137" aria-hidden="true" focusable="false" style="display:block;margin:0 auto">' +
-    `<path d="M70 8C70 8 22 66 22 104a48 48 0 0 0 96 0C118 66 70 8 70 8Z" fill="currentColor" ${stroke} stroke-width="4" stroke-linejoin="round"/>` +
+    '<ellipse class="droppy-ring" cx="70" cy="150" rx="26" ry="6"/><ellipse class="droppy-ring droppy-ring-late" cx="70" cy="150" rx="26" ry="6"/>' +
+    '<g class="droppy-body">' +
+    '<path d="M70 8C70 8 22 66 22 104a48 48 0 0 0 96 0C118 66 70 8 70 8Z" fill="currentColor" stroke="var(--text)" stroke-width="4" stroke-linejoin="round"/>' +
     '<path d="M44 92c0-12 6-24 14-34" fill="none" stroke="var(--text)" stroke-width="5" stroke-linecap="round" opacity="0.8"/>' +
-    eyes + blush + mouth + sparkle + sweat + '</svg>';
+    eyes + blush + mouth + sparkle + sweat + '</g></svg>';
 }
 /* Draws the face for the current mood. `emote` is only remembered between redraws
-   (the emoticon of the old ASCII face); `eyesClosed` is true for the length of a blink. */
+   (the emoticon of the old ASCII face); `eyesClosed` is true for the length of a blink.
+   A reaction in progress (droppyReact) sets data-look on the button. */
 function droppyDrawFace(emote, eyesClosed) {
   const face = document.getElementById('droppy-face');
   if (!face) return;
   const e = emote || (face.dataset.emote || droppyEmoteFor(droppyTier()));
   face.dataset.emote = e;
-  face.innerHTML = droppyFaceSvg(droppyTier(), !!eyesClosed);
+  const floater = face.querySelector('.droppy-floater');   // keep a floating symbol while redrawing
+  face.innerHTML = droppyFaceSvg(droppyTier(), !!eyesClosed, face.dataset.look || '');
+  if (floater) face.appendChild(floater);
+}
+
+/* ── Reactions: the type of a Sheet line decides how DR0PPy moves ──
+   anim: the CSS animation (.droppy-face[data-anim=...]), look: the expression
+   (droppyFaceSvg), floater: a symbol that drifts up. A symbol in the line's own
+   emoticon column wins over the default one. Animations only run when the device
+   has no "reduce motion" setting; the expression still changes. */
+const DROPPY_REACTIONS = {
+  affection:  { anim: 'lean',   look: 'happy', floater: '♥', ms: 1800 },
+  behaviour:  { anim: 'ripple', look: '',      floater: '',       ms: 1600 },
+  neglect:    { anim: 'droop',  look: 'sad',   floater: '',       ms: 2400 },
+  quote:      { anim: 'ponder', look: 'side',  floater: '',       ms: 2200 },
+  feed:       { anim: 'chew',   look: 'chew',  floater: '',       ms: 2000 },
+  snack:      { anim: 'chew',   look: 'chew',  floater: '',       ms: 2000 },
+  push:       { anim: 'dive',   look: 'happy', floater: '',       ms: 2200 },
+  full:       { anim: 'puff',   look: 'puff',  floater: '',       ms: 2200 },
+  play:       { anim: 'hop',    look: 'happy', floater: '✧', ms: 2000 },
+  rest:       { anim: 'sleep',  look: 'sleep', floater: 'z z z',  ms: 4200 },
+  dumpprompt: { anim: 'peek',   look: 'down',  floater: '',       ms: 2400 },
+};
+const DROPPY_FLOATER_SYMBOLS = /[♥♡♫✧]/;   // heart, heart outline, note, sparkle
+let droppyReactionTimer = null;
+function droppyReact(kind, emoticon) {
+  const reaction = DROPPY_REACTIONS[kind];
+  const face = document.getElementById('droppy-face');
+  if (!reaction || !face) return;
+  clearTimeout(droppyReactionTimer);
+  face.dataset.anim = '';
+  void face.offsetWidth;                       // lets the same animation start over
+  face.dataset.anim = reaction.anim;
+  face.dataset.look = reaction.look;
+  const old = face.querySelector('.droppy-floater');
+  if (old) old.remove();
+  const symbol = (emoticon && (String(emoticon).match(DROPPY_FLOATER_SYMBOLS) || [])[0]) || reaction.floater;
+  droppyDrawFace(face.dataset.emote);
+  if (symbol) {
+    const floater = document.createElement('span');
+    floater.className = 'droppy-floater';
+    floater.setAttribute('aria-hidden', 'true');
+    floater.textContent = symbol === '♡' ? '♥' : symbol;
+    face.appendChild(floater);
+  }
+  droppyReactionTimer = setTimeout(() => {
+    face.dataset.anim = '';
+    face.dataset.look = '';
+    const leftover = face.querySelector('.droppy-floater');
+    if (leftover) leftover.remove();
+    droppyDrawFace(face.dataset.emote);
+  }, reaction.ms);
 }
 /* The face inside the drop always shows Droppy's mood. An emoticon from the Sheet
    (often a long kaomoji) does not fit in there, so it appears in the frame above the drop.
@@ -2897,6 +3005,7 @@ function droppySay(line, quoted) {
   droppyPersist();
   droppyRender();
   droppySetEmote(line.emoticon);
+  droppyReact(line.kind, line.emoticon);
 }
 
 /* ── Interaction ── */
@@ -2933,7 +3042,7 @@ function droppyFeed(kind, noteId) {
   droppy.quote = line.text;
   droppyLog(line.text);
   droppyPersist();
-  if (document.getElementById('screen-droppy').classList.contains('active')) { droppyRender(); droppySetEmote(line.emoticon); }
+  if (document.getElementById('screen-droppy').classList.contains('active')) { droppyRender(); droppySetEmote(line.emoticon); droppyReact(line.kind, line.emoticon); }
 }
 
 /* ── Rename ── */
@@ -3015,6 +3124,7 @@ function droppyRestartIdle() { clearInterval(droppyIdleTimer); droppyIdleTimer =
 function droppyBlink() {
   const face = document.getElementById('droppy-face');
   if (!face) return;
+  if (face.dataset.anim) return;   // a reaction is playing: do not restart its animation
   const current = face.dataset.emote;
   droppyDrawFace(current, true);
   setTimeout(() => droppyDrawFace(current), 220);
