@@ -630,8 +630,9 @@
   .droppy-home-face { font-family: var(--font-mono); font-size: 1.15rem; color: var(--accent); white-space: pre; flex: none; }
   .droppy-home.droppy-urgent .droppy-home-face, .droppy-home.droppy-urgent .droppy-home-top { color: var(--danger); }
   .droppy-home-body { flex: 1; min-width: 0; }
-  .droppy-home-top { font-size: 0.72rem; letter-spacing: 0.1em; color: var(--accent); font-weight: 700; }
-  .droppy-home-line { font-size: 0.8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .droppy-home-top { display: block; font-size: 0.72rem; letter-spacing: 0.1em; color: var(--accent); font-weight: 700; }
+  /* A long line wraps inside the box and stops after two lines with an ellipsis (it used to run out of the box). */
+  .droppy-home-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 0.8rem; color: var(--text-muted); overflow: hidden; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -723,7 +724,7 @@
 
       <button class="droppy-home" id="droppy-home" onclick="navigateTo('droppy')" aria-label="Open DR0PPy">
         <span class="droppy-home-face" id="droppy-home-face" aria-hidden="true">(^_^)</span>
-        <span class="droppy-home-body"><span class="droppy-home-top" id="droppy-home-top">DR0PPy</span><br><span class="droppy-home-line" id="droppy-home-line"></span></span>
+        <span class="droppy-home-body"><span class="droppy-home-top" id="droppy-home-top">DR0PPy</span><span class="droppy-home-line" id="droppy-home-line"></span></span>
       </button>
 
       <div class="bracket-label"><span class="b">[</span> UPLINK <span class="b">]</span></div>
