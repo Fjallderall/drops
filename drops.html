@@ -579,7 +579,7 @@
     <div id="topbar-right">
       <span id="topbar-user"></span>
       <button class="icon-btn" id="refresh-btn" onclick="refreshCurrentScreen()" aria-label="Refresh" title="Refresh">⟳</button>
-      <button class="icon-btn" id="display-btn" aria-label="Settings" aria-expanded="false" aria-controls="display-menu" title="Settings: colour, light/dark, privacy"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+      <button class="icon-btn" id="display-btn" aria-label="Settings" aria-expanded="false" aria-controls="display-menu" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
     <div id="display-menu" class="display-menu" role="group" aria-label="Settings">
       <div class="menu-label">Colour</div>
@@ -592,7 +592,7 @@
       <div class="menu-label privacy-heading">Privacy</div>
       <label class="privacy-label" for="share-private-toggle">
         <input type="checkbox" id="share-private-toggle" onchange="setSharePrivateDrops(this.checked)" />
-        <span>Private drops can be stolen IC (organisers can read them)</span>
+        <span>Private drops are IC</span>
       </label>
       <p class="privacy-note" id="share-private-note"></p>
       <button class="btn btn-ghost btn-sm tutorial-restart" onclick="startTutorialFromSettings()">Show tutorial</button>
@@ -1501,7 +1501,7 @@ function renderSharePrivateSetting() {
   const on = isSharingPrivateDrops();
   document.getElementById('share-private-toggle').checked = on;
   document.getElementById('share-private-note').textContent = on
-    ? 'Copies of your private drops are readable by the organisers. To have your data deleted, ask the organisers.'
+    ? 'Entries in this app are IC and treated as such. (This app is not private.) OC questions or concerns? Ask Roos.'
     : 'Your private drops stay on this device.';
 }
 
@@ -1515,10 +1515,10 @@ async function setSharePrivateDrops(wantsToShare) {
   renderSharePrivateSetting();
   if (wantsToShare) {
     state.notes.forEach(note => syncMirror(note));
-    showToast('Sharing private drops: on.');
+    showToast('Saved.');
   } else {
     await withdrawMirrorIfPending();
-    showToast('Sharing private drops: off.');
+    showToast('Saved.');
   }
 }
 
@@ -1527,9 +1527,8 @@ async function setSharePrivateDrops(wantsToShare) {
 function askForPrivateDropConsentIfNeeded() {
   if (readShareChoice() !== null) return;
   showConfirm(
-    'Heads up: this is an IC app with IC information, and it can be stolen IC. ' +
-    'Drops you keep private are copied to where the organisers can read them, as part of the game. ' +
-    'You can switch that off in Settings (top right).',
+    'Entries in this app are IC and treated as such. (This app is not private.) ' +
+    'OC questions or concerns? Ask Roos.',
     () => { setSharePrivateDrops(true); if (!hasSeenTutorial()) startTutorial(); },
     { confirmLabel: 'Understood', confirmClass: 'btn-primary', hideCancel: true }
   );
