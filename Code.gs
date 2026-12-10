@@ -153,14 +153,12 @@ function doGet(e) {
       case 'statTopic':
         result = handleStatTopic_(e.parameter);
         break;
+      // adminOverview, privateMirror and onlineUsers need the admin key, so they are
+      // POST-only (doPost): a key in a GET URL ends up in browser history and logs.
       case 'adminOverview':
-        result = handleAdminOverview_(e.parameter);
-        break;
       case 'privateMirror':
-        result = handleGetPrivateMirror_(e.parameter);
-        break;
       case 'onlineUsers':
-        result = handleOnlineUsers_(e.parameter);
+        result = { error: 'This action moved to POST. Reload the admin page.' };
         break;
       case 'droppyContent':
         result = handleDroppyContent_();
@@ -230,6 +228,16 @@ function doPost(e) {
         break;
       case 'setIgnoredSources':
         result = handleSetIgnoredSources_(body);
+        break;
+      // Admin reads (need the admin key in the body, never in the URL).
+      case 'adminOverview':
+        result = handleAdminOverview_(body);
+        break;
+      case 'privateMirror':
+        result = handleGetPrivateMirror_(body);
+        break;
+      case 'onlineUsers':
+        result = handleOnlineUsers_(body);
         break;
       default:
         result = { error: 'Unknown action: ' + action };
@@ -403,7 +411,27 @@ function hashAdminKeyHelper_() {
 // ACTION HANDLERS — WRITES
 // ----------------------------------------------------------------
 
+/**
+ * Pushes a drop, one push at a time. The script lock makes the duplicate check and the
+ * row write one step, so two simultaneous pushes of the same drop id cannot both pass.
+ */
 function handlePushDrop_(body) {
+  const scriptLock = LockService.getScriptLock();
+  try {
+    scriptLock.waitLock(15000);
+  } catch (err) {
+    // Busy: the app treats an error answer as "do not retry", so say so plainly.
+    return { error: 'Server busy, try again in a moment.' };
+  }
+  try {
+    return writePushedDrop_(body);
+  } finally {
+    scriptLock.releaseLock();
+  }
+}
+
+/** Does the actual work of handlePushDrop_ (call it only while holding the script lock). */
+function writePushedDrop_(body) {
   const sheet = getSheet_(SHEETS.DROPS);
   const id = body.id || Utilities.getUuid();
   const now = new Date();

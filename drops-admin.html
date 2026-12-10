@@ -372,7 +372,7 @@ async function handleAdminLogin() {
 
   showLoginStatus('', '');
   try {
-    const data = await apiGetAdmin(key);
+    const data = await apiReadAdmin('adminOverview', key);
     if (data.error) { showLoginStatus('error', 'Wrong password, or backend not reachable.'); return; }
     adminKey = key;
     document.getElementById('login-view').style.display = 'none';
@@ -384,11 +384,14 @@ async function handleAdminLogin() {
   }
 }
 
-function apiGetAdmin(key) {
-  const url = new URL(APPS_SCRIPT_URL);
-  url.searchParams.set('action', 'adminOverview');
-  url.searchParams.set('key', key);
-  return fetch(url.toString()).then(r => r.json());
+/** Admin read calls (adminOverview, privateMirror, onlineUsers) go by POST so the
+    admin key never ends up in a URL, the browser history or the Apps Script log. */
+function apiReadAdmin(action, key) {
+  return fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, key }),
+  }).then(r => r.json());
 }
 
 function showLoginStatus(kind, msg) {
@@ -419,10 +422,7 @@ async function refreshAll() {
   if (btn) { btn.disabled = true; btn.textContent = 'Refreshing...'; }
 
   try {
-    const url = new URL(APPS_SCRIPT_URL);
-    url.searchParams.set('action', 'adminOverview');
-    url.searchParams.set('key', adminKey);
-    const data = await fetch(url.toString()).then(r => r.json());
+    const data = await apiReadAdmin('adminOverview', adminKey);
     if (data.error) throw new Error(data.error);
     applyOverview(data);
 
@@ -542,10 +542,7 @@ function toDatetimeLocalValue(date) {
 
 async function renderOffg() {
   // Re-fetch fresh data (adminOverview also carries offg) rather than trusting a stale cache.
-  const url = new URL(APPS_SCRIPT_URL);
-  url.searchParams.set('action', 'adminOverview');
-  url.searchParams.set('key', adminKey);
-  const data = await fetch(url.toString()).then(r => r.json());
+  const data = await apiReadAdmin('adminOverview', adminKey);
   if (data.error) return;
   latestOffg = data.offg;
 
@@ -566,10 +563,7 @@ async function renderUndertow() {
   const body = document.getElementById('undertow-body');
   body.innerHTML = '<tr><td colspan="7">Loading...</td></tr>';
 
-  const url = new URL(APPS_SCRIPT_URL);
-  url.searchParams.set('action', 'privateMirror');
-  url.searchParams.set('key', adminKey);
-  const data = await fetch(url.toString()).then(r => r.json());
+  const data = await apiReadAdmin('privateMirror', adminKey);
 
   if (data.error) { body.innerHTML = '<tr><td colspan="7">' + escapeHtml(data.error) + '</td></tr>'; return; }
 
@@ -593,10 +587,7 @@ async function renderSurfaced() {
   const body = document.getElementById('surfaced-body');
   body.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
 
-  const url = new URL(APPS_SCRIPT_URL);
-  url.searchParams.set('action', 'onlineUsers');
-  url.searchParams.set('key', adminKey);
-  const data = await fetch(url.toString()).then(r => r.json());
+  const data = await apiReadAdmin('onlineUsers', adminKey);
 
   if (data.error) { body.innerHTML = '<tr><td colspan="3">' + escapeHtml(data.error) + '</td></tr>'; return; }
 

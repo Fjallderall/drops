@@ -509,11 +509,11 @@
   }
   .stream-chip.removable {
     display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; font-size: 0.8rem;
-    cursor: pointer; font-family: var(--font-ui); min-height: 36px;
+    cursor: pointer; font-family: var(--font-ui); min-height: 44px;
   }
   .stream-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .stream-suggest:empty { display: none; }
-  .stream-suggest .stream-chip { padding: 8px 10px; font-size: 0.78rem; min-height: 36px; }
+  .stream-suggest .stream-chip { padding: 8px 10px; font-size: 0.78rem; min-height: 44px; display: inline-flex; align-items: center; }
   #screen-new { padding-bottom: 0; }
   .action-bar {
     position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
@@ -2240,6 +2240,8 @@ document.getElementById('theme-toggle').addEventListener('change', function() {
 /* ================================================================
    TOAST — non-blocking notification with clickable follow-up actions
    ================================================================ */
+/** How long a toast stays on screen before it hides itself (paused while in use). */
+const TOAST_VISIBLE_MS = 8000;
 let toastTimeout = null;
 
 /* ================================================================
@@ -2328,14 +2330,31 @@ function showToast(message, actions) {
   actionsEl.appendChild(closeBtn);
 
   toast.classList.add('show');
-  clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(hideToast, 8000);
+  startToastTimer();
 }
 
 function hideToast() {
   document.getElementById('toast').classList.remove('show');
   clearTimeout(toastTimeout);
 }
+
+/** (Re)starts the countdown after which the toast hides itself. */
+function startToastTimer() {
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(hideToast, TOAST_VISIBLE_MS);
+}
+
+/** While the pointer is over the toast or something inside it has focus, the
+    countdown is paused; it starts again from the full time once both are gone. */
+(function setUpToastPause() {
+  const toast = document.getElementById('toast');
+  const pause = () => clearTimeout(toastTimeout);
+  const resume = () => { if (toast.classList.contains('show')) startToastTimer(); };
+  toast.addEventListener('pointerenter', pause);
+  toast.addEventListener('pointerleave', resume);
+  toast.addEventListener('focusin', pause);
+  toast.addEventListener('focusout', () => { if (!toast.matches(':hover')) resume(); });
+})();
 
 /* ================================================================
    14. CONFIRM DIALOG

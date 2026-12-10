@@ -38,14 +38,27 @@ Fixed in this round:
 - Dates and times followed the device language ("12/10, 10:00 AM" on a US phone is ambiguous). All three pages now show dd-mm-yyyy and 24-hour HH:MM.
 
 Known and left as it is (decide before or after release):
-1. The admin key travels in the URL for the read calls `adminOverview`, `privateMirror` and `onlineUsers` (GET). It ends up in browser history and in the Apps Script execution log. Fix would be to move those reads to POST (change in `Code.gs` and `drops-admin.html`, then redeploy).
+1. Fixed in the fourth round: the admin reads are POST now (see "Done in the fourth round").
 2. The write calls `pushDrop`, `mirrorDrop`, `heartbeat`, `markDropDeleted`, `reconcileDeleted` and `droppyDump` need no key. Anyone with the web-app URL can write, and `reconcileDeleted` can mark another author's mirror rows as deleted. The URL and the shared passcode (`Bastion`) are in a public repo and in the hosted page source, so this is friction, not protection. Fine for an audience Rose knows; not for a public event.
-3. No `LockService` in `Code.gs`: two simultaneous pushes of the same drop id could still both pass the duplicate check. Unlikely at this size.
-4. The toast disappears after 8 s without a way to pause it; its actions (View in My Lake / Public Lake) are also reachable from the lakes.
-5. Stream chips are 36 px high (above the 24 px minimum, below 44 px).
+3. Fixed in the fourth round: `handlePushDrop_` holds a script lock.
+4. Fixed in the fourth round: the toast pauses while hovered or focused.
+5. Fixed in the fourth round: stream chips are 44 px high.
 6. DR-0-PPY sleeps from 20:00 to 11:00 local time (nothing decays); this is existing behaviour, check it fits the event hours.
 
 Not tested: real phones (iOS Safari, Firefox for Android), the live backend, photo upload to Drive (also check `PHOTO_FOLDER_ID` is a full folder id), the service worker offline and PWA install, the TV or touch table, and `Code.gs` handlers (only the front end was run, against a mock).
+
+## Done in the fourth round (10-12-2026)
+- `Code.gs`: `adminOverview`, `privateMirror` and `onlineUsers` are handled in `doPost` (key in the body). In `doGet` those three actions only answer an error ("moved to POST"), so the key can no longer be sent in a URL. `drops-admin.html`: new helper `apiReadAdmin(action, key)` replaces the four GET fetches and `apiGetAdmin`. **Needs a redeploy of `Code.gs`, and the admin page and `Code.gs` must go live together** (an old admin page against the new script, or the reverse, shows an error). Keys already in old Apps Script logs and browser histories stay there.
+- `Code.gs`: `handlePushDrop_` takes `LockService.getScriptLock()` (waits up to 15 s) around `writePushedDrop_` (the old body), so the duplicate check and the row write are one step. If the lock is not obtained it answers `{ error: 'Server busy, try again in a moment.' }`; the app does not retry server-side errors, so the player pushes again by hand. **Needs a redeploy.** Not testable outside Apps Script; syntax checked only.
+- `drops.html`: toast countdown pauses while the pointer is over the toast or focus is inside it and restarts at the full 8 s afterwards (`startToastTimer`, `setUpToastPause`, `TOAST_VISIBLE_MS`). On touch it pauses only while a finger is down or a button has focus.
+- `drops.html`: removable stream chips and suggestion chips are 44 px high.
+- `sw.js` cache bumped to `drops-shell-v14`.
+- Tested in headless Chromium: toast pause and resume (fake clock), admin login and all admin reads by POST against a mock (no key in any URL, no errors), chip heights. Not tested: real backend, phones.
+
+## Still open for Rose (10-12-2026)
+- Redeploy `Code.gs` (new version of the same deployment) and publish the admin page together; wipe the old `PrivateMirror` tab; clear `deletedAt` cells of rows wrongly marked deleted.
+- Decide: write calls without a key (known item 2), DR-0-PPY sleep hours against the event hours (known item 6), clasp deploy (open item 4), whether the admin still needs `PrivateMirror`.
+- Check `PHOTO_FOLDER_ID` in `Code.gs`: the value looks too short for a Drive folder id.
 
 ## Reaction frame above the drop (10-12-2026)
 Like the emoticon frame of the Cyberrat in `Fjallderall/gewoven-notities`, but the drop keeps its face. The face inside the drop shows the mood emoticon (and blinks) as before. A bordered frame above the drop (`#droppy-emote`, `.droppy-emote-frame`) shows the emoticon that comes with a line from the Sheet (any length; it wraps). It is invisible while empty and keeps its space, so nothing jumps. It disappears after `DROPPY_EMOTE_SHOW_MS` (10 s) or when a line without emoticon comes; the Cyberrat keeps its emoticon until the next one, this is deliberately different because the mood face already stays on screen. Urgent tier colours the frame with the danger colour. The old line under the face (`.droppy-reaction`) is gone. A first version without a face in the drop (Cyberrat style, mood in the frame) was built and reverted the same day.
