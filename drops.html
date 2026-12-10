@@ -64,6 +64,7 @@
     --radius:       2px;          /* square-ish, tactical */
     --gap:          16px;
     --nav-height:   58px;
+    --footer-height: 44px;        /* the "drops" line under the navigation */
     --topbar-height: 52px;
 
     --font-mono: 'Courier New', Courier, monospace;
@@ -386,13 +387,13 @@
   }
 
   .logout-area { padding-top: 24px; border-top: 1px solid var(--border); margin-top: 24px; }
-  .makers-mark { display: block; width: 100%; background: none; border: none; font-family: var(--font-ui); text-align: center; font-size: 0.75rem; color: var(--text-muted); min-height: 44px; padding: 12px 0 4px; letter-spacing: 0.06em; cursor: pointer; }
+  .makers-mark { display: block; width: 100%; background: none; border: none; font-family: var(--font-ui); text-align: center; font-size: 0.75rem; color: var(--text-muted); min-height: var(--footer-height); padding: 12px 0 4px; letter-spacing: 0.06em; cursor: pointer; }
 
 /* ── Toast ── */
   /* ── Tutorial: a card above the navigation bar; the tab it talks about is outlined ── */
   #tutorial-card {
     display: none; position: fixed; left: var(--gap); right: var(--gap);
-    bottom: calc(var(--nav-height) + 40px); z-index: 92;
+    bottom: calc(var(--nav-height) + var(--footer-height) + 8px); z-index: 92;
     background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius);
     padding: 14px 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.35);
   }
@@ -404,7 +405,7 @@
   .nav-btn.tutorial-highlight { outline: 2px solid var(--accent); outline-offset: -3px; }
   #toast {
     position: fixed; left: var(--gap); right: var(--gap);
-    bottom: calc(var(--nav-height) + 14px); z-index: 90;
+    bottom: calc(var(--nav-height) + var(--footer-height) + 8px); z-index: 90;
     background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius);
     padding: 14px 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.35);
     transform: translateY(16px); opacity: 0; pointer-events: none;
@@ -414,12 +415,12 @@
   #toast .toast-message { font-size: 0.85rem; line-height: 1.4; margin-bottom: 10px; }
   #toast .toast-actions { display: flex; align-items: center; gap: 16px; }
   #toast .toast-link {
-    background: none; border: none; padding: 0; color: var(--accent); font-family: var(--font-ui);
+    background: none; border: none; padding: 0 4px; min-height: 44px; color: var(--accent); font-family: var(--font-ui);
     font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; cursor: pointer;
   }
   #toast .toast-close {
     margin-left: auto; background: none; border: none; color: var(--text-muted);
-    font-size: 1rem; cursor: pointer; padding: 4px; line-height: 1;
+    font-size: 1rem; cursor: pointer; padding: 4px; line-height: 1; min-width: 44px; min-height: 44px;
   }
 
   /* ── Confirm dialog ── */
@@ -981,7 +982,7 @@
 
 <!-- Confirm dialog -->
 <div id="confirm-overlay">
-  <div id="confirm-box">
+  <div id="confirm-box" role="dialog" aria-modal="true" aria-describedby="confirm-message">
     <p id="confirm-message"></p>
     <label class="privacy-label" id="confirm-check-row" for="confirm-check" style="display:none">
       <input type="checkbox" id="confirm-check" />
@@ -1325,8 +1326,12 @@ function cacheSet(key, data) {
 function cacheGet(key) {
   try { const raw = localStorage.getItem(CACHE_PREFIX + key); return raw ? JSON.parse(raw) : null; } catch (err) { return null; }
 }
+/* Dates and times are always shown dd-mm-yyyy and 24-hour HH:MM, whatever the language of the device
+   (a US phone would otherwise show 12/10 for the 10th of December). */
+function pad2(n) { return String(n).padStart(2, '0'); }
 function formatClock(ms) {
-  return new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+  const d = new Date(ms);
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
 function isOfflineError(err) {
   return !navigator.onLine || err instanceof TypeError;
@@ -1413,7 +1418,8 @@ function formatDateOnly(iso) {
 function formatTime(iso) {
   try {
     const d = new Date(iso);
-    return d.toLocaleString(undefined, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+    if (isNaN(d)) return iso;
+    return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   } catch (err) { return iso; }
 }
 

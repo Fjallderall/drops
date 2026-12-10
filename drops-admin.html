@@ -143,7 +143,7 @@
   <h1>Drops // Admin</h1>
   <p class="sub">CLASSIFIED</p>
   <div class="field">
-    <input type="password" id="admin-key-input" placeholder="Admin password" />
+    <input type="password" id="admin-key-input" placeholder="Admin password" onkeydown="if (event.key === 'Enter') handleAdminLogin()" />
   </div>
   <div id="login-status" class="status-bar"></div>
   <button class="btn btn-primary" onclick="handleAdminLogin()">Log in</button>
@@ -335,8 +335,15 @@ function escapeHtml(str) {
   div.textContent = str == null ? '' : String(str);
   return div.innerHTML;
 }
+/* Dates and times are always shown dd-mm-yyyy and 24-hour HH:MM, whatever the language of the device
+   (a US phone would otherwise show 12/10 for the 10th of December). */
+function pad2(n) { return String(n).padStart(2, '0'); }
 function formatTime(iso) {
-  try { return new Date(iso).toLocaleString(); } catch (err) { return iso; }
+  try {
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  } catch (err) { return iso; }
 }
 
 async function apiGet(action, params) {
@@ -520,7 +527,11 @@ async function deactivateUplink(id) {
 let latestOffg = null;
 
 function formatIcDate(iso) {
-  try { return new Date(iso).toLocaleString(); } catch (err) { return iso; }
+  try {
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  } catch (err) { return iso; }
 }
 
 /** Converts a Date to the value expected by a <input type="datetime-local">. */

@@ -25,6 +25,28 @@
 4. Clasp / GitHub Action to deploy `Code.gs` (see Latest changes); not decided.
 5. Rose still has to redeploy `Code.gs` (see below) and wipe the old `PrivateMirror` tab by hand.
 
+## Final check before release (10-12-2026)
+Method: static checks (syntax of all scripts, ids and inline handlers against the markup, every API call against the `Code.gs` actions), contrast of all 12 themes, a scripted click-through of all three pages in headless Chromium at 360, 390, 768 and 1280-1920 px against an in-memory mock of the API (login, wrong passcode, privacy modal, tutorial, new drop with push, dive, lakes, DR-0-PPY actions, dump, rename, admin login and all tabs, theme switching), and a check of `droppy-content.tsv` against the app's pools.
+
+Result: no console or page errors, no horizontal overflow, no unknown API actions, no missing ids or handlers; all text/background pairs of the 12 themes pass 4.5:1 (`--accent-dim` is only used as a fill). `droppy-content.tsv`: 121 rows, every type has a pool, none over 144 characters.
+
+Fixed in this round:
+- Toast and tutorial card sat on top of the navigation (they ignored the "drops" footer line under it). New `--footer-height`; both now clear nav + footer.
+- Toast action and close button were 14 and 21 px high; now 44 px.
+- The privacy modal had no dialog semantics (`role="dialog"`, `aria-modal`, described by its message).
+- Admin login did not submit on Enter (the participant app does).
+- Dates and times followed the device language ("12/10, 10:00 AM" on a US phone is ambiguous). All three pages now show dd-mm-yyyy and 24-hour HH:MM.
+
+Known and left as it is (decide before or after release):
+1. The admin key travels in the URL for the read calls `adminOverview`, `privateMirror` and `onlineUsers` (GET). It ends up in browser history and in the Apps Script execution log. Fix would be to move those reads to POST (change in `Code.gs` and `drops-admin.html`, then redeploy).
+2. The write calls `pushDrop`, `mirrorDrop`, `heartbeat`, `markDropDeleted`, `reconcileDeleted` and `droppyDump` need no key. Anyone with the web-app URL can write, and `reconcileDeleted` can mark another author's mirror rows as deleted. The URL and the shared passcode (`Bastion`) are in a public repo and in the hosted page source, so this is friction, not protection. Fine for an audience Rose knows; not for a public event.
+3. No `LockService` in `Code.gs`: two simultaneous pushes of the same drop id could still both pass the duplicate check. Unlikely at this size.
+4. The toast disappears after 8 s without a way to pause it; its actions (View in My Lake / Public Lake) are also reachable from the lakes.
+5. Stream chips are 36 px high (above the 24 px minimum, below 44 px).
+6. DR-0-PPY sleeps from 20:00 to 11:00 local time (nothing decays); this is existing behaviour, check it fits the event hours.
+
+Not tested: real phones (iOS Safari, Firefox for Android), the live backend, photo upload to Drive (also check `PHOTO_FOLDER_ID` is a full folder id), the service worker offline and PWA install, the TV or touch table, and `Code.gs` handlers (only the front end was run, against a mock).
+
 ## Reaction frame above the drop (10-12-2026)
 Like the emoticon frame of the Cyberrat in `Fjallderall/gewoven-notities`, but the drop keeps its face. The face inside the drop shows the mood emoticon (and blinks) as before. A bordered frame above the drop (`#droppy-emote`, `.droppy-emote-frame`) shows the emoticon that comes with a line from the Sheet (any length; it wraps). It is invisible while empty and keeps its space, so nothing jumps. It disappears after `DROPPY_EMOTE_SHOW_MS` (10 s) or when a line without emoticon comes; the Cyberrat keeps its emoticon until the next one, this is deliberately different because the mood face already stays on screen. Urgent tier colours the frame with the danger colour. The old line under the face (`.droppy-reaction`) is gone. A first version without a face in the drop (Cyberrat style, mood in the frame) was built and reverted the same day.
 

@@ -301,16 +301,24 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
+/* Dates and times are always shown dd-mm-yyyy and 24-hour HH:MM, whatever the language of the device
+   (a US phone would otherwise show 12/10 for the 10th of December). */
+function pad2(n) { return String(n).padStart(2, '0'); }
 function formatTime(iso) {
   try {
-    return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const d = new Date(iso);
+    return isNaN(d) ? iso : pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   } catch (err) { return iso; }
 }
 
 /** Full date+time — used for in-game (IC) dates, which can span different
     calendar days than the real-world clock, unlike the OOC-only formatTime(). */
 function formatIcFull(iso) {
-  try { return new Date(iso).toLocaleString(); } catch (err) { return iso; }
+  try {
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  } catch (err) { return iso; }
 }
 
 const SOURCE_NAME = 'drops-status'; // identificeert dit dashboard bij alle calls
@@ -433,7 +441,7 @@ function renderSwatches() {
    ================================================================ */
 /* Clock time as 24-hour HH:MM, whatever the browser language. */
 function formatClockTime(date) {
-  return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return pad2(date.getHours()) + ':' + pad2(date.getMinutes());
 }
 
 /* Time of the last successful refresh, so a failed refresh can say how old the data on screen is. */
