@@ -716,7 +716,7 @@
       </div>
       <div id="lake-list"></div>
       <div class="lake-restore">
-        <p class="sub">Not seeing drops you pushed earlier, on another phone, browser or address?</p>
+        <p class="sub">Missing drops you pushed earlier?</p>
         <button class="btn btn-secondary btn-sm" id="restore-btn" onclick="restorePushedDrops()">Restore my pushed drops</button>
       </div>
     </section>
@@ -780,7 +780,7 @@
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('play')">Play</button>
           <button class="btn btn-secondary btn-sm" onclick="droppyAction('rest')">Rest</button>
         </div>
-        <div class="droppy-hint">Droppy likes data best: every drop you save or push is a proper meal. A snack fills it up a little, but it is only a snack. Left alone during the day, Droppy gets hungry, tired and low. It sleeps from 20:00 to 11:00 and does not starve then.</div>
+        <div class="droppy-hint">Save and push drops to feed Droppy. It sleeps from 20:00 to 11:00.</div>
       </div>
 
       <div class="field">
@@ -1255,6 +1255,13 @@ async function renderRippleFeed() {
   }
 }
 
+/** Date only, written dd-mm-yyyy. */
+function formatDateOnly(iso) {
+  const d = new Date(iso);
+  const pad = n => String(n).padStart(2, '0');
+  return pad(d.getDate()) + '-' + pad(d.getMonth() + 1) + '-' + d.getFullYear();
+}
+
 function formatTime(iso) {
   try {
     const d = new Date(iso);
@@ -1309,7 +1316,7 @@ function computeIcClient(oocIso) {
 function renderIcBanners() {
   let label = 'In-game date: unavailable until you have had signal once';
   try {
-    if (icMapping) label = 'In-game date: ' + formatTime(computeIcClient(new Date().toISOString())) + (icMappingStale ? ' · offline estimate' : '');
+    if (icMapping) label = 'In-game date: ' + formatDateOnly(computeIcClient(new Date().toISOString())) + (icMappingStale ? ' · offline estimate' : '');
   } catch (err) { /* an odd mapping must not break the screen */ }
   const home = document.getElementById('ic-date-banner');
   const newScreen = document.getElementById('ic-date-banner-new');
@@ -1428,8 +1435,8 @@ function renderSharePrivateSetting() {
   const on = isSharingPrivateDrops();
   document.getElementById('share-private-toggle').checked = on;
   document.getElementById('share-private-note').textContent = on
-    ? 'On: copies of the drops you keep private are readable by the organisers. Switch off to delete those copies. To have all your data deleted, ask the organisers.'
-    : 'Off: drops you do not push stay on this device only. Pushed drops are public in the datalake anyway.';
+    ? 'Copies of your private drops are readable by the organisers. To have your data deleted, ask the organisers.'
+    : 'Your private drops stay on this device.';
 }
 
 /** Saves the player's choice. Agreeing shares what is already on this device; declining deletes shared copies. */
@@ -1442,10 +1449,10 @@ async function setSharePrivateDrops(wantsToShare) {
   renderSharePrivateSetting();
   if (wantsToShare) {
     state.notes.forEach(note => syncMirror(note));
-    showToast('Private drops are shared with the organisers. You can change this in Settings.');
+    showToast('Sharing private drops: on.');
   } else {
     await withdrawMirrorIfPending();
-    showToast('Your private drops stay private. Shared copies are deleted.');
+    showToast('Sharing private drops: off.');
   }
 }
 
@@ -1912,8 +1919,8 @@ async function restorePushedDrops() {
     }
     renderLakeList();
     showToast(added
-      ? 'Restored ' + added + (added === 1 ? ' drop' : ' drops') + ' from the datalake (photos stay in the datalake).'
-      : 'Nothing to restore — every drop you pushed is already here.');
+      ? 'Restored ' + added + (added === 1 ? ' drop.' : ' drops.')
+      : 'Nothing to restore.');
   } catch (err) {
     showToast('Could not reach the datalake — try again once you have signal.');
   } finally {
@@ -2682,7 +2689,7 @@ async function droppySendWhisper() {
     if (data.error) { showStatus('droppy-whisper-status', 'error', data.error); }
     else {
       input.value = ''; droppyWhisperCount();
-      showStatus('droppy-whisper-status', 'success', 'Whisper dropped into the lake. Other players may hear it from their Droppy.');
+      showStatus('droppy-whisper-status', 'success', 'Whisper dropped into the lake.');
       droppyLog('You whisper something to ' + droppy.name + '. It carries it into the lake.');
       droppyPersist(); droppyRender();
     }
