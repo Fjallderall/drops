@@ -700,7 +700,7 @@
 
     <!-- ══════════════════════════ SCREEN: HOME ══════════════════════════ -->
     <section id="screen-home" class="screen" aria-labelledby="home-heading">
-      <div id="ic-date-banner" class="ic-date-banner">In-game date: —</div>
+      <div id="ic-date-banner" class="ic-date-banner">—</div>
 
       <button class="droppy-home" id="droppy-home" onclick="navigateTo('droppy')" aria-label="Open DR0PPy">
         <span class="droppy-home-face" id="droppy-home-face" aria-hidden="true">(^_^)</span>
@@ -725,7 +725,7 @@
         <div class="bracket-label"><span class="b">[</span> NEW DROP <span class="b">]</span></div>
         <button class="btn btn-ghost btn-sm" type="button" onclick="confirmClearForm()">Clear</button>
       </div>
-      <div id="ic-date-banner-new" class="ic-date-banner">In-game date: —</div>
+      <div id="ic-date-banner-new" class="ic-date-banner">—</div>
 
       <p class="form-hint">Ideas: who or what you saw, and where and when · something you heard secondhand · notes on a document or object you found.</p>
 
@@ -1529,16 +1529,24 @@ function computeIcClient(oocIso) {
   return new Date(icAnchor + diffMs * ratio).toISOString();
 }
 
+/** The in-game date and time as shown in the banners: "10-12-240 14:32". */
+function formatIcDateAndTime(iso) {
+  const d = new Date(iso);
+  return formatDateOnly(iso) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+
 function renderIcBanners() {
-  let label = 'In-game date: unavailable until you have had signal once';
+  let label = 'Unavailable until you have had signal once';
   try {
-    if (icMapping) label = 'In-game date: ' + formatDateOnly(computeIcClient(new Date().toISOString())) + (icMappingStale ? ' · offline estimate' : '');
+    if (icMapping) label = formatIcDateAndTime(computeIcClient(new Date().toISOString())) + (icMappingStale ? ' · offline estimate' : '');
   } catch (err) { /* an odd mapping must not break the screen */ }
   const home = document.getElementById('ic-date-banner');
   const newScreen = document.getElementById('ic-date-banner-new');
   if (home) home.textContent = label;
   if (newScreen) newScreen.textContent = label;
 }
+
+setInterval(renderIcBanners, 15000);   // the time moves while a screen stays open
 
 async function refreshIcBanners() {
   await loadIcMapping();
