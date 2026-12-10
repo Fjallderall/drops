@@ -185,12 +185,9 @@
   .droppy-body { transform-box: fill-box; transform-origin: 50% 100%; }
   @media (prefers-reduced-motion: no-preference) {
     .droppy-body { animation: droppy-breathe 4.5s ease-in-out infinite; }
-    .droppy-z text { transform-box: fill-box; animation: droppy-z 3.2s ease-in-out infinite; }
-    .droppy-z text:nth-child(2) { animation-delay: 0.7s; }
-    .droppy-z text:nth-child(3) { animation-delay: 1.4s; }
   }
   @keyframes droppy-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, 0.98); } }
-  @keyframes droppy-z { 0% { opacity: 0; transform: translateY(6px); } 30%, 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+
   .droppy-box.urgent .droppy-face, .droppy-box.urgent .droppy-mood { color: #ff6b6b; }
   .droppy-mood { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-top: 6px; }
   .droppy-line { font-size: 0.95rem; margin-top: 8px; min-height: 2.6em; }
@@ -637,30 +634,24 @@ function countDroppyMeals(recentItems, dumps) {
   return dropsFromPlayers + dumpsLastHour;
 }
 
-/** DR0PPy's drop, drawn like in the participant app (droppyFaceSvg in drops.html; this is a smaller
-    copy with the round face only and no reactions). Asleep: closed eyes, nightcap and floating z's,
-    so the page shows that it sleeps instead of saying so. */
-function droppyStatusSvg(tier, asleep) {
-  const ink = 'var(--bg)';
-  const eyes = asleep
-    ? `<path d="M41 108q11-9 22 0M77 108q11-9 22 0" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round"/>`
-    : `<circle cx="52" cy="108" r="11" fill="${ink}"/><circle cx="88" cy="108" r="11" fill="${ink}"/>` +
-      (tier === 'urgent' ? '' : '<circle cx="56" cy="104" r="4" fill="var(--text)"/><circle cx="92" cy="104" r="4" fill="var(--text)"/>');
-  const mouthPath = asleep ? 'M62 126q8 6 16 0' : { thriving: 'M60 124q10 11 20 0', ok: 'M62 128h16', struggling: 'M60 132q10-9 20 0', urgent: 'M58 132q4-8 8 0t8 0t8 0' }[tier];
-  const blush = (asleep || tier === 'thriving' || tier === 'ok')
-    ? '<ellipse cx="36" cy="126" rx="8" ry="5" fill="var(--text)" opacity="0.65"/><ellipse cx="104" cy="126" rx="8" ry="5" fill="var(--text)" opacity="0.65"/>' : '';
-  const sweat = (!asleep && (tier === 'struggling' || tier === 'urgent'))
-    ? '<path d="M112 70c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14Z" fill="var(--text)" opacity="0.7"/>' : '';
-  const nightcap = asleep
-    ? '<path d="M44 46C48 20 62 2 80-4C98-8 110 6 112 22C100 12 90 14 88 30C90 38 94 42 96 46Q70 40 44 46Z" fill="var(--text)" stroke="var(--text)" stroke-width="4" stroke-linejoin="round"/>' +
-      '<path d="M44 46Q70 40 96 46" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="112" cy="26" r="8" fill="var(--text)"/>' : '';
-  const zs = asleep
-    ? '<g class="droppy-z" fill="var(--text)" font-family="monospace" font-weight="700"><text x="128" y="34" font-size="16">z</text><text x="138" y="20" font-size="12">z</text><text x="146" y="8" font-size="9">z</text></g>' : '';
-  return '<svg viewBox="-10 -14 170 180" aria-hidden="true" focusable="false">' +
+/** DR0PPy's drop for the status monitor: line art only (no fills), drawn in the accent colour
+    (red when starving) so it reads well from a distance. The shape and face follow the participant
+    app (droppyFaceSvg in drops.html), reduced to lines: outline, highlight stroke, ring eyes with a
+    stroke dot, hatched cheeks. The mood tier sets the mouth, cheeks and sweat drop. */
+function droppyStatusSvg(tier) {
+  const line = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+  const dot = (x, y) => `<path d="M${x} ${y}h.1" ${line} stroke-width="8"/>`;
+  const eyes = [52, 88].map(x => `<circle cx="${x}" cy="108" r="11" ${line} stroke-width="4"/>` + (tier === 'urgent' ? '' : dot(x + 2, 106))).join('');
+  const mouth = { thriving: 'M60 124q10 11 20 0', ok: 'M62 128h16', struggling: 'M60 132q10-9 20 0', urgent: 'M58 132q4-8 8 0t8 0t8 0' }[tier];
+  const cheeks = (tier === 'thriving' || tier === 'ok')
+    ? `<path d="M33 128l5-6M39 130l5-6M96 128l5-6M102 130l5-6" ${line} stroke-width="3" opacity="0.8"/>` : '';
+  const sweat = (tier === 'struggling' || tier === 'urgent')
+    ? `<path d="M112 70c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14Z" ${line} stroke-width="3" opacity="0.8"/>` : '';
+  return '<svg viewBox="-6 -4 152 168" aria-hidden="true" focusable="false">' +
     '<g class="droppy-body">' +
-    '<path d="M70 8C70 8 22 66 22 104a48 48 0 0 0 96 0C118 66 70 8 70 8Z" fill="currentColor" stroke="var(--text)" stroke-width="4" stroke-linejoin="round"/>' +
-    '<path d="M44 92c0-12 6-24 14-34" fill="none" stroke="var(--text)" stroke-width="5" stroke-linecap="round" opacity="0.8"/>' +
-    eyes + blush + `<path d="${mouthPath}" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` + sweat + nightcap + '</g>' + zs + '</svg>';
+    `<path d="M70 8C70 8 22 66 22 104a48 48 0 0 0 96 0C118 66 70 8 70 8Z" ${line} stroke-width="4"/>` +
+    `<path d="M44 92c0-12 6-24 14-34" ${line} stroke-width="5" opacity="0.8"/>` +
+    eyes + cheeks + `<path d="${mouth}" ${line} stroke-width="4"/>` + sweat + '</g></svg>';
 }
 
 async function renderDroppy(recentItems) {
@@ -670,18 +661,19 @@ async function renderDroppy(recentItems) {
   const dumps = (content && (content.dumps || content.whispers)) || [];
   const n = countDroppyMeals(recentItems, dumps);
   let tier = n >= 5 ? 'thriving' : n >= 2 ? 'ok' : n >= 1 ? 'struggling' : 'urgent';
-  // Droppy sleeps from 20:00 to 11:00 (local time) and does not starve then.
+  // Between 20:00 and 11:00 (local time) DR0PPy does not get hungrier. On this monitor it stays awake and
+  // just never shows the hungry or starving look then (it sleeps in the participant app only).
   const hour = new Date().getHours();
-  const isAsleep = hour >= 20 || hour < 11;
-  if (isAsleep && (tier === 'struggling' || tier === 'urgent')) tier = 'ok';
+  const isNight = hour >= 20 || hour < 11;
+  if (isNight && (tier === 'struggling' || tier === 'urgent')) tier = 'ok';
   const labels = { thriving: 'Well fed', ok: 'Stable', struggling: 'Getting hungry', urgent: 'Starving. No drops or drips for an hour.' };
   const face = document.getElementById('droppy-face');
-  face.innerHTML = droppyStatusSvg(tier, isAsleep);
+  face.innerHTML = droppyStatusSvg(tier);
   face.setAttribute('role', 'img');
-  face.setAttribute('aria-label', isAsleep ? 'DR0PPy is asleep' : 'DR0PPy: ' + labels[tier]);
-  face.style.opacity = isAsleep ? 1 : { thriving: 1, ok: 0.85, struggling: 0.65, urgent: 0.5 }[tier];
+  face.setAttribute('aria-label', 'DR0PPy: ' + labels[tier]);
+  face.style.opacity = { thriving: 1, ok: 0.85, struggling: 0.65, urgent: 0.5 }[tier];
   document.getElementById('droppy-box').classList.toggle('urgent', tier === 'urgent');
-  document.getElementById('droppy-mood').textContent = isAsleep ? '' : labels[tier];   // asleep: the picture says it
+  document.getElementById('droppy-mood').textContent = labels[tier];
   let line = '';
   if (dumps.length) {
     const w = dumps[droppyDumpIdx++ % dumps.length];
