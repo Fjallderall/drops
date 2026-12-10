@@ -486,34 +486,43 @@ function closeStreamDrops() {
   document.getElementById('stream-drops-overlay').classList.remove('open');
 }
 
-/* Droppy: the lake's pet. Its mood follows how many drops arrived in the last hour;
-   it repeats whispers that players sent to it. */
+/* Droppy: the lake's pet. Its mood follows how many meals it got in the last hour:
+   every drop counts, and so does every whisper. It also repeats the whispers players sent to it. */
 let droppyWhisperIdx = 0;
+const ONE_HOUR_MS = 3600000;
+
+/** Meals in the last hour: normal drops plus whispers. A whisper is also stored as a drop
+    (source "droppy"), so those drops are left out of the first count to avoid counting twice. */
+function countDroppyMeals(recentItems, whispers) {
+  const dropsFromPlayers = (recentItems || []).filter(item => item.source !== 'droppy').length;
+  const whispersLastHour = (whispers || []).filter(w => Date.now() - new Date(w.timestamp).getTime() < ONE_HOUR_MS).length;
+  return dropsFromPlayers + whispersLastHour;
+}
+
 async function renderDroppy(recentItems) {
-  const n = (recentItems || []).length;
+  let content = null;
+  try { content = await apiGet('droppyContent', {}); } catch (err) { /* offline or not deployed: no whispers */ }
+  const whispers = (content && content.whispers) || [];
+  const n = countDroppyMeals(recentItems, whispers);
   let tier = n >= 5 ? 'thriving' : n >= 2 ? 'ok' : n >= 1 ? 'struggling' : 'urgent';
   // Droppy sleeps from 20:00 to 11:00 (local time) and does not starve then.
   const hour = new Date().getHours();
   const isAsleep = hour >= 20 || hour < 11;
   if (isAsleep && (tier === 'struggling' || tier === 'urgent')) tier = 'ok';
   const emote = { thriving: '^_^', ok: '-_-', struggling: 'u_u', urgent: 'x_x' }[tier];
-  const labels = { thriving: 'Well fed', ok: isAsleep ? 'Sleeping. Droppy does not get hungry at night.' : 'Stable', struggling: 'Getting hungry', urgent: 'Starving. Nobody has dropped anything for an hour.' };
+  const labels = { thriving: 'Well fed', ok: isAsleep ? 'Sleeping. Droppy does not get hungry at night.' : 'Stable', struggling: 'Getting hungry', urgent: 'Starving. No drops or whispers for an hour.' };
   document.getElementById('droppy-face').textContent = '    .\n   / \\\n  /   \\\n | ' + emote + ' |\n  \\___/';
   document.getElementById('droppy-face').style.opacity = { thriving: 1, ok: 0.85, struggling: 0.65, urgent: 0.5 }[tier];
   document.getElementById('droppy-box').classList.toggle('urgent', tier === 'urgent');
   document.getElementById('droppy-mood').textContent = labels[tier];
   let line = '';
-  try {
-    const data = await apiGet('droppyContent', {});
-    const whispers = (data && data.whispers) || [];
-    if (whispers.length) {
-      const w = whispers[droppyWhisperIdx++ % whispers.length];
-      line = '"' + w.text + '"' + (w.name ? ' - ' + w.name : '');
-    } else {
-      const q = data && data.content && data.content.quote;
-      if (q && q.length) line = '"' + q[droppyWhisperIdx++ % q.length].text.replace(/\[name\]/gi, 'Droppy') + '"';
-    }
-  } catch (err) {}
+  if (whispers.length) {
+    const w = whispers[droppyWhisperIdx++ % whispers.length];
+    line = '"' + w.text + '"' + (w.name ? '  ·  ' + w.name : '');
+  } else {
+    const quotes = content && content.content && content.content.quote;
+    if (quotes && quotes.length) line = '"' + quotes[droppyWhisperIdx++ % quotes.length].text.replace(/\[name\]/gi, 'Droppy') + '"';
+  }
   document.getElementById('droppy-line').textContent = line;
 }
 

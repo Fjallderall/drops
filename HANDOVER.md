@@ -30,7 +30,7 @@
 The code must stay readable for people, not only for Claude: full descriptive names (no abbreviations like `dr`), a short comment above each section and each non-obvious function saying what it is for, and the same name for the same thing in the HTML, CSS and JS. Keep new code in the existing numbered sections.
 
 ## Droppy (digital pet) - built
-Also on Home (a card that opens the tab, `droppyRenderHome`) and on `drops-status.html` (the lake's Droppy: mood follows the number of drops in the last hour, speaks the latest whispers).
+Also on Home (a card that opens the tab, `droppyRenderHome`) and on `drops-status.html` (the lake's Droppy: mood follows drops plus whispers in the last hour, speaks the latest whispers; whisper-drops are not counted twice).
 Own tab (fifth nav button), ASCII drop face, modelled on the Cyberrat in `Fjallderall/gewoven-notities` (`GewovenNotities-source.txt`, from `// ---------- cyberrat`).
 - Per callsign in localStorage (`drops_droppy_v1_<callsign>`): stats food/energy/mood decay over real time (4 / 3 / 3.5 per hour), mood tier from the lowest stat, urgent tier turns the panel to the danger colour.
 - Feeding: each real drop feeds once on save (+18 food, +4 mood) and once more on a successful push (+14 food, +6 mood), tracked in `fedIds`. Snack button (easy food: +8 food, no mood, refused above 95 food), "Feed data" button opens New, Play and Rest buttons; tapping the face gives an affection line; Feed button opens New.

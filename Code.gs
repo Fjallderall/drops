@@ -905,7 +905,7 @@ function handleDroppyContent_() {
     .filter(r => String(r.hidden).toLowerCase() !== 'yes' && String(r.text || '').trim())
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
     .slice(0, 40)
-    .map(r => ({ text: String(r.text), name: droppyWhisperSignature_(r.name, r.author) }));
+    .map(r => ({ text: String(r.text), name: droppyWhisperSignature_(r.name, r.author), timestamp: r.timestamp }));
   return { content: content, whispers: whispers };
 }
 
