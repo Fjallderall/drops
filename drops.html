@@ -608,7 +608,7 @@
   .droppy-drip[hidden] { display: none; }
   .droppy-drip-text { font-size: 0.9rem; color: var(--text); overflow-wrap: anywhere; }
   .droppy-drip-from { margin-top: 6px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--accent); overflow-wrap: anywhere; }
-  .droppy-faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: var(--gap); }
+  .droppy-faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 10px; }
   .droppy-face-option { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px; min-height: 44px; background: var(--surface); border: 1px solid var(--border); color: var(--accent); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
   .droppy-face-option[aria-checked="true"] { border-color: var(--accent); background: var(--surface-2); color: var(--text); }
   .droppy-face-option svg { overflow: visible; color: var(--accent); }
@@ -663,6 +663,8 @@
       </label>
       <div class="menu-label privacy-heading">Pet name</div>
       <input type="text" id="settings-droppy-name" class="settings-name-input" maxlength="16" autocomplete="off" aria-label="Pet name" onchange="droppySetNameFromSettings(this)" />
+      <div class="menu-label privacy-heading">Face</div>
+      <div class="droppy-faces" id="droppy-faces" role="radiogroup" aria-label="DR0PPy's face"></div>
       <div class="menu-label privacy-heading">Privacy</div>
       <p class="privacy-note" id="privacy-note"></p>
       <label class="privacy-label" for="privacy-agree-toggle">
@@ -882,9 +884,6 @@
         <div id="droppy-fetch-status" class="status-bar" style="margin-top:var(--gap)"></div>
         <div class="droppy-hint">Save and push drops to feed DR0PPy. It sleeps from 20:00 to 11:00.</div>
       </div>
-
-      <div class="section-heading">Face</div>
-      <div class="droppy-faces" id="droppy-faces" role="radiogroup" aria-label="DR0PPy's face"></div>
 
       <div class="field">
         <label for="droppy-dump">Drip into the lake</label>
@@ -2285,7 +2284,7 @@ function setDisplayMenu(open, returnFocus) {
   menu.classList.toggle('open', open);
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (open) {
-    if (droppy) document.getElementById('settings-droppy-name').value = droppy.name;
+    if (droppy) { document.getElementById('settings-droppy-name').value = droppy.name; droppyRenderFaceChoices(); }
     const first = menu.querySelector('.swatch[aria-checked="true"]') || menu.querySelector('button');
     if (first) first.focus();
   } else if (returnFocus) {
@@ -2992,21 +2991,24 @@ function droppyFaceSvg(tier, eyesClosed, look, prop, faceKey, width) {
     extras + eyes + blush + mouth + sweat + (DROPPY_WORN_PROPS[prop] ? '<g class="droppy-prop">' + DROPPY_WORN_PROPS[prop] + '</g>' : '') + '</g>' +
     (DROPPY_SCENE_PROPS[prop] || '') + '</svg>';
 }
-/** The "Face" choices on the DR0PPy tab: one preview per face, drawn in the current mood. */
+/** The "Face" choices in the Settings menu: one preview per face, drawn in the current mood. */
 function droppyRenderFaceChoices() {
   const box = document.getElementById('droppy-faces');
   if (!box) return;
+  if (!box.children.length) {   // drawn once; later calls only move the checkmark, so the menu does not lose the clicked button
+    box.innerHTML = Object.keys(DROPPY_FACES).map(key =>
+      '<button type="button" class="droppy-face-option" role="radio" data-face="' + key + '" aria-label="' + escapeHtml(DROPPY_FACES[key].label) + '" onclick="droppySetFace(\'' + key + '\')">' +
+      droppyFaceSvg('thriving', false, '', '', key, 44) + '<span>' + escapeHtml(DROPPY_FACES[key].label) + '</span></button>').join('');
+  }
   const chosen = droppyFaceKey(droppy.face);
-  box.innerHTML = Object.keys(DROPPY_FACES).map(key =>
-    '<button type="button" class="droppy-face-option" role="radio" aria-checked="' + (key === chosen) + '" aria-label="' + escapeHtml(DROPPY_FACES[key].label) + '" onclick="droppySetFace(\'' + key + '\')">' +
-    droppyFaceSvg('thriving', false, '', '', key, 52) + '<span>' + escapeHtml(DROPPY_FACES[key].label) + '</span></button>').join('');
+  box.querySelectorAll('.droppy-face-option').forEach(btn => btn.setAttribute('aria-checked', btn.dataset.face === chosen ? 'true' : 'false'));
 }
 function droppySetFace(key) {
   if (!DROPPY_FACES[key] || droppyFaceKey(droppy.face) === key) return;
   droppy.face = key;
   droppyPersist();
   droppyRender();
-  droppyReact('behaviour', '');   // a small ripple so the change is seen
+  if (document.getElementById('screen-droppy').classList.contains('active')) droppyReact('behaviour', '');   // a small ripple so the change is seen
 }
 /* Draws the face for the current mood. `emote` is only remembered between redraws
    (the emoticon of the old ASCII face); `eyesClosed` is true for the length of a blink.
