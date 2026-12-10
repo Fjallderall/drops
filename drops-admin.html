@@ -79,6 +79,46 @@
   }
   .swatch[aria-checked="true"] .swatch-dot { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 
+  /* Settings gear (top right) with a menu for colour and light/dark, same as the participant app. */
+  .display-wrap { position: relative; }
+  .icon-btn {
+    width: 44px; height: 44px; background: none; border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--accent); cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .display-menu {
+    display: none; position: absolute; top: 100%; right: 0; margin-top: 6px; z-index: 30; width: 292px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 14px 8px; box-shadow: 0 8px 28px rgba(0,0,0,0.35);
+  }
+  .display-menu.open { display: block; }
+  .droppy-faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 10px; }
+  .menu-heading { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .droppy-face-option {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px; min-height: 44px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--accent);
+    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
+  }
+  .droppy-face-option[aria-checked="true"] { border-color: var(--accent); color: var(--text); }
+  .droppy-face-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .droppy-face-option svg { display: block; overflow: visible; }
+  .menu-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px; }
+  .theme-switch { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 8px 0; }
+  .theme-switch input { display: none; }
+  .theme-switch-track {
+    width: 40px; height: 22px; background: var(--border); border-radius: 11px;
+    position: relative; transition: background 0.2s;
+  }
+  .theme-switch-track::after {
+    content: ''; width: 16px; height: 16px; background: var(--text-muted);
+    border-radius: 50%; position: absolute; top: 3px; left: 3px; transition: left 0.2s, background 0.2s;
+  }
+  .theme-switch input:checked + .theme-switch-track { background: var(--accent-muted); }
+  .theme-switch input:checked + .theme-switch-track::after { left: 21px; background: var(--accent); }
+  .theme-switch input:focus-visible + .theme-switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .theme-switch-label { font-size: 0.72rem; color: var(--text-muted); user-select: none; }
+  .display-menu .swatch-row { margin-bottom: 6px; }
+
   #app-view { display: none; }
   .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
 
@@ -153,13 +193,23 @@
   <div class="topbar">
     <div>
       <h1>Drops // Admin</h1>
-      <div class="sub" id="overview-sub">—</div>
+      <div class="sub" id="overview-sub" style="margin-bottom:2px">—</div>
       <div class="sub" id="last-refreshed" role="status"></div>
     </div>
     <div class="display-controls">
-      <div class="swatch-row" id="swatch-row" role="radiogroup" aria-label="Colour theme"></div>
-      <button class="btn btn-secondary btn-sm" id="theme-btn" onclick="toggleTheme()">Light mode</button>
       <button class="btn btn-secondary btn-sm" onclick="refreshAll(this)">Refresh</button>
+      <div class="display-wrap">
+        <button class="icon-btn" id="display-btn" aria-label="Settings" aria-expanded="false" aria-controls="display-menu" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        <div id="display-menu" class="display-menu" role="group" aria-label="Settings">
+          <div class="menu-label">Colour</div>
+          <div class="swatch-row" id="swatch-row" role="radiogroup" aria-label="Colour theme"></div>
+          <label class="theme-switch">
+            <input type="checkbox" id="theme-toggle" aria-label="Light mode" />
+            <span class="theme-switch-track"></span>
+            <span class="theme-switch-label">Light mode</span>
+          </label>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -892,8 +942,8 @@ function applyColors() {
   });
   document.body.setAttribute('data-theme', currentMode);
   document.body.setAttribute('data-accent', currentAccent);
-  const modeButton = document.getElementById('theme-btn');
-  if (modeButton) modeButton.textContent = currentMode === 'light' ? 'Dark mode' : 'Light mode';
+  const modeToggle = document.getElementById('theme-toggle');
+  if (modeToggle) modeToggle.checked = currentMode === 'light';
   renderSwatches();
 }
 
@@ -909,6 +959,31 @@ function toggleTheme() {
   try { localStorage.setItem(STORAGE_KEY_MODE, currentMode); } catch (err) {}
   applyColors();
 }
+
+/* Settings gear: opens and closes the colour / light-dark menu. */
+function setDisplayMenu(open, returnFocus) {
+  const menu = document.getElementById('display-menu');
+  const button = document.getElementById('display-btn');
+  menu.classList.toggle('open', open);
+  button.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    const first = menu.querySelector('.swatch[aria-checked="true"]') || menu.querySelector('button');
+    if (first) first.focus();
+  } else if (returnFocus) {
+    button.focus();
+  }
+}
+document.getElementById('display-btn').addEventListener('click', () => {
+  setDisplayMenu(!document.getElementById('display-menu').classList.contains('open'), false);
+});
+document.getElementById('theme-toggle').addEventListener('change', toggleTheme);
+document.addEventListener('click', event => {
+  const menu = document.getElementById('display-menu');
+  if (menu.classList.contains('open') && !menu.contains(event.target) && !document.getElementById('display-btn').contains(event.target)) setDisplayMenu(false, false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.getElementById('display-menu').classList.contains('open')) setDisplayMenu(false, true);
+});
 
 /* Builds the colour buttons once, then only updates them (so a tapped swatch keeps focus). */
 function renderSwatches() {

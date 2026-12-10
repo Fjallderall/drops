@@ -1,6 +1,7 @@
 # Drops: handover (10-12-2026)
 
 ## State
+- Admin page: colour swatches and light/dark toggle moved into a settings gear (top right, next to Refresh), same as the status dashboard and the app.
 - Admin page pulls in fresh data by itself every 60 s (AUTO_REFRESH_SECONDS): Overview tables plus the open tab (Uplinks, Surfaced, Public Lake, OffG); quiet (no Loading flashes, no alerts), paused while the tab is hidden, OffG form skipped while it holds unsaved typing; "Updated HH:MM" under the title.
 - Status dashboard stream picker: lists tracked streams (even without data, so they can be removed), datalake streams and SUGGESTED_STREAMS, plus an "Add a stream" field; DEFAULT_TRACKED_STREAMS is now empty.
 - Status dashboard mood: smiles in every tier except starving; thriving at 3+ meals in the last hour, content at 1+, a little hungry at 0, starving after two empty hours (monitor-observed, in memory).
