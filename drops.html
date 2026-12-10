@@ -363,6 +363,16 @@
   .status-bar { padding: 11px 14px; border-radius: var(--radius); font-size: 0.84rem; margin-bottom: var(--gap); display: none; }
   .status-bar.error   { background: rgba(255,107,107,0.12); border: 1px solid var(--danger); color: var(--danger); display: block; }
   .status-bar.success { background: rgba(76,224,160,0.12); border: 1px solid var(--success); color: var(--success); display: block; }
+  .status-bar.info    { background: var(--surface-2); border: 1px solid var(--accent); color: var(--text); display: block; }
+  /* Progress: a bar at the top of the screen while the app talks to the backend (busy-bar),
+     and the same kind of bar inside a status message for one action (showProgress). */
+  #busy-bar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 100; overflow: hidden; pointer-events: none; }
+  #busy-bar[hidden] { display: none; }
+  .progress-bar { height: 4px; margin-top: 8px; background: var(--border); overflow: hidden; }
+  #busy-bar span, .progress-bar span { display: block; height: 100%; width: 40%; background: var(--accent); }
+  @media (prefers-reduced-motion: no-preference) { #busy-bar span, .progress-bar span { animation: busy-slide 1.2s ease-in-out infinite; } }
+  @media (prefers-reduced-motion: reduce) { #busy-bar span, .progress-bar span { width: 100%; opacity: 0.6; } }
+  @keyframes busy-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
   .status-bar.warning { background: rgba(255,180,84,0.12); border: 1px solid var(--warning); color: var(--warning); display: block; }
 
   .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
@@ -643,6 +653,8 @@
     <circle cx="80" cy="600" r="90"/>
   </g>
 </svg>
+
+<div id="busy-bar" hidden aria-hidden="true"><span></span></div>
 
 <div id="app">
 
@@ -1337,6 +1349,7 @@ async function refreshCurrentScreen() {
 /** Like showStatus, but renders the message with a clickable link appended. */
 function showStatusWithLink(elId, kind, message, linkLabel, onClick) {
   const el = document.getElementById(elId);
+  clearProgressState(el);
   el.className = 'status-bar' + (kind ? ' ' + kind : '');
   el.innerHTML = '';
   el.appendChild(document.createTextNode(message + ' '));
@@ -1348,35 +1361,81 @@ function showStatusWithLink(elId, kind, message, linkLabel, onClick) {
   el.appendChild(link);
 }
 
-   function showStatus(elId, kind, message) {
+function showStatus(elId, kind, message) {
   const el = document.getElementById(elId);
+  clearProgressState(el);
   el.className = 'status-bar' + (kind ? ' ' + kind : '');
   el.textContent = message;
+}
+function clearProgressState(el) {
+  clearTimeout(el._slowTimer);
+  delete el.dataset.progress;
+}
+/** A message with a moving bar for one action that takes a while. Any later showStatus() replaces it.
+    After PROGRESS_SLOW_MS the text admits that the server is slow (Apps Script can take several seconds). */
+const PROGRESS_SLOW_MS = 6000;
+function showProgress(elId, message) {
+  const el = document.getElementById(elId);
+  clearProgressState(el);
+  el.className = 'status-bar info';
+  el.dataset.progress = '1';
+  el.innerHTML = '<div class="progress-text" role="status"></div><div class="progress-bar" aria-hidden="true"><span></span></div>';
+  el.querySelector('.progress-text').textContent = message;
+  el._slowTimer = setTimeout(() => {
+    const text = el.querySelector('.progress-text');
+    if (el.dataset.progress && text) text.textContent = message + ' Still working, the server is slow.';
+  }, PROGRESS_SLOW_MS);
+}
+/** Removes a progress message that nothing else has replaced (a message that came after it stays). */
+function hideProgress(elId) {
+  const el = document.getElementById(elId);
+  if (el && el.dataset.progress) showStatus(elId, '', '');
 }
 
 /* ================================================================
    5. BACKEND FETCH HELPERS
    ================================================================ */
+/* Busy bar: a thin bar at the top of the screen while a request the player is waiting for runs.
+   It only appears after BUSY_BAR_DELAY_MS, so quick answers do not flash it. Background work
+   (heartbeat, mirror copies, reconcile, stream suggestions, the date mapping) stays quiet. */
+const BUSY_BAR_DELAY_MS = 300;
+const QUIET_ACTIONS = ['heartbeat', 'reconcileDeleted', 'mirrorDrop', 'markDropDeleted', 'icMapping', 'allStreams'];
+let busyRequests = 0, busyBarTimer = null;
+async function withBusyBar(action, task) {
+  if (QUIET_ACTIONS.indexOf(action) !== -1) return task();
+  busyRequests++;
+  if (busyRequests === 1) busyBarTimer = setTimeout(() => { document.getElementById('busy-bar').hidden = false; }, BUSY_BAR_DELAY_MS);
+  try { return await task(); }
+  finally {
+    busyRequests--;
+    if (busyRequests === 0) { clearTimeout(busyBarTimer); document.getElementById('busy-bar').hidden = true; }
+  }
+}
+
 async function apiGet(action, params) {
   if (!APPS_SCRIPT_URL) throw new Error('Backend not configured yet.');
   const url = new URL(APPS_SCRIPT_URL);
   url.searchParams.set('action', action);
   Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
-  const res = await fetch(url.toString());
-  return res.json();
+  return withBusyBar(action, async () => {
+    const res = await fetch(url.toString());
+    return res.json();
+  });
 }
 
 async function apiPost(action, body) {
   if (!APPS_SCRIPT_URL) throw new Error('Backend not configured yet.');
   // Apps Script Web Apps served from file:// or cross-origin pages generally
   // need a simple (non-preflighted) POST. text/plain avoids a CORS preflight.
-  const res = await fetch(APPS_SCRIPT_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    // The shared passcode goes with every write; the server checks it (Script Property SHARED_PASSWORD).
-    body: JSON.stringify({ action, password: SHARED_PASSWORD, ...body }),
+  return withBusyBar(action, async () => {
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      // The shared passcode goes with every write; the server checks it (Script Property SHARED_PASSWORD).
+      body: JSON.stringify({ action, password: SHARED_PASSWORD, ...body }),
+    });
+    return res.json();
   });
-  return res.json();
 }
 
 function escapeHtml(str) {
@@ -1752,8 +1811,9 @@ async function syncDeletionReconcile() {
 
 async function saveDrop(pushAfter) {
   if (photoReadyPromise) {
-    showStatus('new-status', '', 'Processing photo...');
+    showProgress('new-status', 'Processing photo...');
     await photoReadyPromise;
+    hideProgress('new-status');
   }
 
   commitStreamEntry('field-streams');
@@ -1969,7 +2029,7 @@ async function executePush(note) {
   const originalLabel = btn.textContent;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> Pushing...';
-  showStatus('push-status', '', '');
+  showProgress('push-status', 'Pushing into the Public Lake...');
 
   try {
     const data = await pushNoteCore(note);
@@ -1992,6 +2052,7 @@ async function executePush(note) {
     }
   } finally {
     btn.disabled = false;
+    hideProgress('push-status');
   }
 }
 
@@ -2053,7 +2114,8 @@ async function performDive() {
   const searching = !!(q || streams);
   const resultsEl = document.getElementById('dive-results');
   const seq = ++diveSeq;
-  showStatus('dive-status', '', '');
+  if (diveResults.length) showProgress('dive-status', searching ? 'Searching the datalake...' : 'Loading drops...');
+  else showStatus('dive-status', '', '');
   if (!diveResults.length) resultsEl.innerHTML = '<div class="empty-state" style="padding:24px 0"><span class="spinner"></span></div>';
 
   let list = null;
@@ -2077,6 +2139,7 @@ async function performDive() {
     }
   }
   if (seq !== diveSeq) return; // a newer search is already on its way
+  hideProgress('dive-status');
   diveResults = list;
   diveLoadedAt = Date.now();
   diveShown = 0;
@@ -3240,12 +3303,12 @@ function droppyDripsFromOthers() {
 async function droppyFetchDrip() {
   const btn = document.getElementById('droppy-fetch-btn');
   btn.disabled = true;
-  showStatus('droppy-fetch-status', '', '');
+  showProgress('droppy-fetch-status', 'Fetching a drip...');
   try {
     const online = await droppyFetchContent();
     const others = droppyDripsFromOthers();
     if (!others.length) {
-      showStatus('droppy-fetch-status', '', online ? 'The lake is quiet. No drips from other players yet.' : 'No signal and no saved drips yet. Try again later.');
+      showStatus('droppy-fetch-status', 'info', online ? 'The lake is quiet. No drips from other players yet.' : 'No signal and no saved drips yet. Try again later.');
       return;
     }
     const last = droppy.lastDrip;
@@ -3259,7 +3322,7 @@ async function droppyFetchDrip() {
     droppySetEmote(null);
     droppyReact('dumpprompt', '');
     droppyRestartIdle();
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; hideProgress('droppy-fetch-status'); }
 }
 function droppyDumpCount() {
   document.getElementById('droppy-dump-count').textContent = 144 - document.getElementById('droppy-dump').value.length;
@@ -3270,6 +3333,7 @@ async function droppySendDump() {
   const text = input.value.trim().slice(0, 144);
   if (!text) return;
   btn.disabled = true;
+  showProgress('droppy-dump-status', 'Dripping into the lake...');
   try {
     const data = await apiPost('droppyDump', { author: state.username, text, name: droppy.name });
     if (data.error) { showStatus('droppy-dump-status', 'error', data.error); }
@@ -3283,7 +3347,7 @@ async function droppySendDump() {
     }
   } catch (err) {
     showStatus('droppy-dump-status', 'error', 'No signal. Your text is still in the field, try again later.');
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; hideProgress('droppy-dump-status'); }
 }
 
 /* ── Idle life while the tab is open ── */
