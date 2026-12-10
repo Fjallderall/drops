@@ -64,7 +64,8 @@ Not tested: real phones (iOS Safari, Firefox for Android), the live backend, pho
 - Done (10-12-2026, Rose): clasp deploy is set up and the first deploy ran green (GitHub secrets `CLASPRC_JSON`, `SCRIPT_ID`, `DEPLOYMENT_ID`); admin and a test drop were checked by hand; Script Property `SHARED_PASSWORD` set (Rose reported "done", push afterwards not verified by Claude). From now on a push to `main` that changes `Code.gs` deploys it; no manual paste. Node on Rose's Windows machine was updated for clasp.
 - Done (Rose, 10-12-2026): old `PrivateMirror` tab wiped.
 - Done (Rose gave the real folder URL, 10-12-2026): `PHOTO_FOLDER_ID` was missing its first 8 characters; fixed, deployed by the Action. Photo upload tested by Rose: works.
-- Still open: clear `deletedAt` cells of rows wrongly marked deleted; other apps pushing to this API must send `password`.
+- Done (Rose, 10-12-2026): `deletedAt` cells cleared.
+- Still open: other apps pushing to this API must send `password`.
 
 ## Reaction frame above the drop (10-12-2026)
 Like the emoticon frame of the Cyberrat in `Fjallderall/gewoven-notities`, but the drop keeps its face. The face inside the drop shows the mood emoticon (and blinks) as before. A bordered frame above the drop (`#droppy-emote`, `.droppy-emote-frame`) shows the emoticon that comes with a line from the Sheet (any length; it wraps). It is invisible while empty and keeps its space, so nothing jumps. It disappears after `DROPPY_EMOTE_SHOW_MS` (10 s) or when a line without emoticon comes; the Cyberrat keeps its emoticon until the next one, this is deliberately different because the mood face already stays on screen. Urgent tier colours the frame with the danger colour. The old line under the face (`.droppy-reaction`) is gone. A first version without a face in the drop (Cyberrat style, mood in the frame) was built and reverted the same day.
