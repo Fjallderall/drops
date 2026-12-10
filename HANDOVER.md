@@ -27,6 +27,7 @@
 6. Not touched yet: `drops-admin.html` and `drops-status.html` have no colour themes and no offline handling.
 
 ## Latest changes (10-12-2026)
+- Settings menu has "Reset app on this device": clears all `drops_*` localStorage, caches and the service worker, then reloads; nothing is sent to or removed from the Sheet.
 - Tutorial: 5-step card (Home, New, Dive, Lakes, Droppy) after the IC warning at the first login per callsign; restart with "Show tutorial" in Settings; Skip/Esc end it (`TUTORIAL_STEPS`, `drops_tutorial_seen_v1_<callsign>`).
 - Footer "⌁ drops" (bottom of every screen) opens the About screen (`openAbout`/`closeAbout`, same screen as the old hidden devnotes, still reachable by tapping the login mark five times). Its heading is now "OFFGAME - ABOUT THIS APP".
 - In-game banner shows the date only (dd-mm-yyyy). Explanatory UI text was trimmed; Restore only reads the public Drops sheet (pushed drops), never PrivateMirror.

@@ -596,6 +596,9 @@
       </label>
       <p class="privacy-note" id="share-private-note"></p>
       <button class="btn btn-ghost btn-sm tutorial-restart" onclick="startTutorialFromSettings()">Show tutorial</button>
+      <div class="menu-label privacy-heading">Reset</div>
+      <p class="privacy-note">Clears this device only. The Sheet and the datalake are not touched.</p>
+      <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="confirmResetApp()">Reset app on this device</button>
     </div>
   </header>
 
@@ -1093,6 +1096,28 @@ function logout() {
     }
   });
 })();
+
+/* ── Reset: wipes everything this app keeps on this device. The Sheet and the datalake are not touched. ── */
+function confirmResetApp() {
+  setDisplayMenu(false, false);
+  showConfirm(
+    'Reset the app on this device? Drops you have not pushed, drafts, settings and your login are deleted from this device. ' +
+    'Nothing in the Sheet or the datalake is removed. Export a backup in Lakes first if you need one.',
+    resetApp,
+    { confirmLabel: 'Reset app' }
+  );
+}
+
+async function resetApp() {
+  try {
+    Object.keys(localStorage).filter(key => key.startsWith('drops_')).forEach(key => localStorage.removeItem(key));
+  } catch (err) {}
+  try {
+    if ('caches' in window) (await caches.keys()).forEach(name => caches.delete(name));
+    if ('serviceWorker' in navigator) (await navigator.serviceWorker.getRegistrations()).forEach(reg => reg.unregister());
+  } catch (err) {}
+  location.reload();
+}
 
 /* About screen: opened from the footer ("⌁ drops"), or by tapping the login mark five times. */
 let screenBeforeAbout = 'login';
