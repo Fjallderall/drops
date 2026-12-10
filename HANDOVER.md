@@ -26,6 +26,15 @@
 5. Apps Script URL and the shared password are readable in the public page source (known, accepted).
 6. Not touched yet: `drops-admin.html` and `drops-status.html` have no colour themes and no offline handling.
 
+## Latest changes (10-12-2026)
+- Tutorial: 5-step card (Home, New, Dive, Lakes, Droppy) after the IC warning at the first login per callsign; restart with "Show tutorial" in Settings; Skip/Esc end it (`TUTORIAL_STEPS`, `drops_tutorial_seen_v1_<callsign>`).
+- Footer "⌁ drops" (bottom of every screen) opens the About screen (`openAbout`/`closeAbout`, same screen as the old hidden devnotes, still reachable by tapping the login mark five times). Its heading is now "OFFGAME - ABOUT THIS APP".
+- In-game banner shows the date only (dd-mm-yyyy). Explanatory UI text was trimmed; Restore only reads the public Drops sheet (pushed drops), never PrivateMirror.
+- Whispers are renamed to dumps everywhere (Sheet tab `DroppyDumps`, action `droppyDump`, type `dumpprompt`, stream `dump`).
+- Wish: Claude should be able to edit the Google Apps Script itself (idea: a GitHub Action with clasp that deploys `Code.gs` on every push; needs Rose to enable the Apps Script API, run `clasp login` once and add the credentials as a GitHub secret). Not decided or built.
+- Test scripts used so far live in /tmp and are lost with the session; `t5` was outdated after the dump rename.
+- **Rose still has to redeploy Code.gs** (withdrawMirror, droppyDump, droppyContent with dumps and timestamps) and wipe the old `PrivateMirror` tab by hand.
+
 ## Private drops: IC warning and sharing (since this change)
 Private (unpushed) drops used to be mirrored silently to the admin-only `PrivateMirror` sheet. Now the app shows a one-time in-character warning at the first login per callsign ("Heads up: this is an IC app with IC information, and it can be stolen IC. Drops you keep private are copied to where the organisers can read them, as part of the game..."), single button "Understood". Until that button is pressed nothing is mirrored (closing the dialog another way asks again next login). After it, sharing is on; the Settings menu (top right, was the display menu) has a Privacy checkbox to switch it off. Switching off calls the new backend action `withdrawMirror` (deletes that author's PrivateMirror rows, retried when offline). Stored per callsign per device (`drops_share_private_v1_<callsign>`: 1 / 0 / missing). Copies made earlier by the old silent version are NOT removed automatically: Rose wipes the `PrivateMirror` tab by hand. Requests to delete all data go to the organisers; the app says "the organisers" rather than a personal name (public page). **Needs a redeploy of Code.gs** for `withdrawMirror`. Open question: does the admin page still need `PrivateMirror`?
 

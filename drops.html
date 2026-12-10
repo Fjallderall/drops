@@ -386,7 +386,7 @@
   }
 
   .logout-area { padding-top: 24px; border-top: 1px solid var(--border); margin-top: 24px; }
-  .makers-mark { text-align: center; font-size: 0.75rem; color: var(--border); padding: 16px 0 4px; user-select: none; letter-spacing: 0.06em; }
+  .makers-mark { display: block; width: 100%; background: none; border: none; font-family: var(--font-ui); text-align: center; font-size: 0.75rem; color: var(--text-muted); min-height: 44px; padding: 12px 0 4px; letter-spacing: 0.06em; cursor: pointer; }
 
 /* ── Toast ── */
   /* ── Tutorial: a card above the navigation bar; the tab it talks about is outlined ── */
@@ -812,7 +812,7 @@
 
     <!-- ══════════════════════════ SCREEN: OFFGAME / DEVNOTES (hidden) ══════════════════════════ -->
     <section id="screen-devnotes" class="screen" aria-labelledby="devnotes-heading">
-      <div class="bracket-label"><span class="b">[</span> OFFGAME — TUTORIAL &amp; DEVNOTES <span class="b">]</span></div>
+      <div class="bracket-label"><span class="b">[</span> OFFGAME — ABOUT THIS APP <span class="b">]</span></div>
 
       <div class="honor-code-box">
         This screen and everything on it is <strong>offgame</strong>. Drops is run on an
@@ -871,7 +871,7 @@
       </div>
 
       <div class="action-row">
-        <button class="btn btn-secondary" onclick="showScreen('login')">Back to Surface</button>
+        <button class="btn btn-secondary" onclick="closeAbout()">Back</button>
       </div>
     </section>
 
@@ -905,7 +905,7 @@
     </button>
   </nav>
 
-  <div class="makers-mark" aria-hidden="true">⌁ drops</div>
+  <button class="makers-mark" onclick="openAbout()" aria-label="About this app">⌁ drops</button>
 </div>
 
 <!-- Stream tag picker -->
@@ -1089,10 +1089,24 @@ function logout() {
     taps = taps.filter(t => now - t < 2000);
     if (taps.length >= 5) {
       taps = [];
-      showScreen('devnotes');
+      openAbout();
     }
   });
 })();
+
+/* About screen: opened from the footer ("⌁ drops"), or by tapping the login mark five times. */
+let screenBeforeAbout = 'login';
+function openAbout() {
+  const active = document.querySelector('.screen.active');
+  if (active && active.id !== 'screen-devnotes') screenBeforeAbout = active.id.replace('screen-', '');
+  endTutorial();
+  showScreen('devnotes');
+  window.scrollTo(0, 0);
+}
+function closeAbout() {
+  if (screenBeforeAbout === 'login' || !state.username) showScreen('login');
+  else navigateTo(screenBeforeAbout);
+}
 
 /* ================================================================
    3. NAVIGATION
