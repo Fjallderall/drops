@@ -208,6 +208,16 @@
     display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); font-size: 0.85rem;
   }
   .picker-row input { width: 18px; height: 18px; }
+  .picker-heading {
+    font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin: 16px 0 2px;
+  }
+  .picker-add { display: flex; gap: 8px; }
+  .picker-add input {
+    flex: 1; min-width: 0; min-height: 40px; padding: 8px 10px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.85rem;
+  }
+  .picker-add input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .picker-add .btn-modal { flex: none; padding: 8px 14px; }
   .tile.clickable { cursor: pointer; }
   .tile.clickable:hover { border-color: var(--accent); }
   /* ── Droppy (the lake's pet) ── */
@@ -338,7 +348,14 @@ const REFRESH_SECONDS = 60;   // How often the dashboard refreshes
 // device. Once someone saves a selection via the "✎ Edit" picker, that
 // selection (stored in localStorage) takes over — this array is just the
 // starting point for a fresh browser/tablet.
-const DEFAULT_TRACKED_STREAMS = ['corruption', 'docks', 'occult'];
+const DEFAULT_TRACKED_STREAMS = [];
+// Offered in the "✎ Edit" picker next to the streams already in the datalake, so a stream can be tracked
+// before anyone has used it. Lower case, as players tag them. Change this list freely.
+const SUGGESTED_STREAMS = [
+  'rumour', 'faction', 'politics', 'law', 'crime', 'smuggling', 'trade', 'docks', 'corruption', 'occult',
+  'religion', 'medical', 'science', 'technology', 'military', 'resources', 'travel', 'signals', 'anomaly',
+  'missing-persons', 'mystery', 'weather', 'people', 'places'
+];
 
 function loadTrackedStreams() {
   try {
@@ -628,28 +645,75 @@ async function renderStreamTiles() {
 /* ================================================================
    STREAM PICKER — choose which streams get a tile
    ================================================================ */
+/** One checkbox row of the picker; `count` is shown on the right when known. */
+function streamPickerRow(name, count, checked) {
+  const row = document.createElement('label');
+  row.className = 'picker-row';
+  row.innerHTML = '<input type="checkbox" value="' + escapeHtml(name) + '"' + (checked ? ' checked' : '') + ' />' +
+    escapeHtml(name) + (count == null ? '' : '<span style="color:var(--text-muted); margin-left:auto">' + count + '</span>');
+  return row;
+}
+
+/** Streams as players type them: trimmed, lower case, spaces as hyphens. */
+function cleanStreamName(text) { return String(text || '').trim().toLowerCase().replace(/[,\s]+/g, '-').replace(/^-+|-+$/g, ''); }
+
+/** Adds the typed stream to the top of the picker, ticked (or ticks it when it is already listed). */
+function addOwnStream() {
+  const input = document.getElementById('picker-add-input');
+  const name = cleanStreamName(input.value);
+  if (!name) return;
+  const existing = [...document.querySelectorAll('#stream-picker-list .picker-row input')].find(box => box.value.toLowerCase() === name);
+  if (existing) existing.checked = true;
+  else document.getElementById('picker-added').prepend(streamPickerRow(name, null, true));
+  input.value = '';
+  input.focus();
+}
+
 async function openStreamPicker() {
   const overlay = document.getElementById('stream-picker-overlay');
   const list = document.getElementById('stream-picker-list');
-  list.innerHTML = 'Loading streams...';
+  list.textContent = 'Loading streams...';
   overlay.classList.add('open');
 
-  try {
-    const data = await apiGet('allStreams', {});
-    const allStreams = data.streams || [];
-    if (!allStreams.length) {
-      list.innerHTML = '<div class="empty-state">No streams found yet in the datalake.</div>';
-      return;
-    }
-    list.innerHTML = allStreams.map(s => `
-      <label class="picker-row">
-        <input type="checkbox" value="${escapeHtml(s)}" ${trackedStreams.includes(s) ? 'checked' : ''} />
-        ${escapeHtml(s)} <span style="color:var(--text-muted); margin-left:auto">${data.counts[s] || 0}</span>
-      </label>
-    `).join('');
-  } catch (err) {
-    list.innerHTML = '<div class="empty-state">Failed to load streams — ' + escapeHtml(err.message) + '</div>';
+  let data = { streams: [], counts: {} };
+  let loadError = '';
+  try { data = await apiGet('allStreams', {}); } catch (err) { loadError = err.message; }
+  const counts = {};   // stream counts by lower-case name, as streams match regardless of case
+  Object.keys(data.counts || {}).forEach(name => { counts[name.toLowerCase()] = data.counts[name]; });
+  const seen = new Set();
+  const unseen = names => names.filter(name => { const key = String(name).toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; });
+  // Groups are fixed when the picker opens, so rows do not jump around while ticking.
+  const tracked = unseen(trackedStreams);
+  const inLake = unseen(data.streams || []);
+  const suggested = unseen(SUGGESTED_STREAMS);
+
+  list.innerHTML = '';
+  const addBox = document.createElement('div');
+  addBox.className = 'picker-add';
+  addBox.innerHTML = '<input type="text" id="picker-add-input" placeholder="Add a stream" maxlength="30" autocomplete="off" autocapitalize="none" aria-label="Add a stream" />' +
+    '<button type="button" class="btn-modal" onclick="addOwnStream()">Add</button>';
+  addBox.querySelector('input').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addOwnStream(); } });
+  list.appendChild(addBox);
+  const added = document.createElement('div');
+  added.id = 'picker-added';
+  list.appendChild(added);
+  if (loadError) {
+    const note = document.createElement('div');
+    note.className = 'empty-state';
+    note.textContent = 'Could not load the streams from the datalake (' + loadError + ').';
+    list.appendChild(note);
   }
+  const addGroup = (heading, names, checked) => {
+    if (!names.length) return;
+    const title = document.createElement('div');
+    title.className = 'picker-heading';
+    title.textContent = heading;
+    list.appendChild(title);
+    names.forEach(name => list.appendChild(streamPickerRow(name, counts[name.toLowerCase()] ?? (checked ? 0 : null), checked)));
+  };
+  addGroup('Tracked now', tracked, true);
+  addGroup('In the datalake', inLake, false);
+  addGroup('Suggestions', suggested, false);
 }
 
 function closeStreamPicker() {
@@ -657,6 +721,7 @@ function closeStreamPicker() {
 }
 
 function saveTrackedStreams() {
+  addOwnStream();   // a stream that was typed but not yet added still counts
   const checked = [...document.querySelectorAll('#stream-picker-list input:checked')].map(el => el.value);
   trackedStreams = checked;
   localStorage.setItem('drops_status_tracked_streams', JSON.stringify(trackedStreams));

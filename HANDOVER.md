@@ -1,6 +1,7 @@
 # Drops: handover (10-12-2026)
 
 ## State
+- Status dashboard stream picker: lists tracked streams (even without data, so they can be removed), datalake streams and SUGGESTED_STREAMS, plus an "Add a stream" field; DEFAULT_TRACKED_STREAMS is now empty.
 - Status dashboard mood: smiles in every tier except starving; thriving at 3+ meals in the last hour, content at 1+, a little hungry at 0, starving after two empty hours (monitor-observed, in memory).
 - Status dashboard: DR0PPY face choice (six line-art faces) in the settings gear menu; stored per screen in localStorage (drops_status_face_v1), not per login.
 - Status dashboard: colour swatches and light/dark toggle moved into a settings gear (top right), same as the app.
