@@ -25,6 +25,13 @@
 4. Clasp / GitHub Action to deploy `Code.gs` (see Latest changes); not decided.
 5. Rose still has to redeploy `Code.gs` (see below) and wipe the old `PrivateMirror` tab by hand.
 
+## Rename: Droppy is now DR-0-PPY (10-12-2026)
+- Visible text only: UI labels, aria-labels, tutorial/About, nav button, status dashboard panel and the `[name]` fallback there, and the default pet name in `Code.gs` (`droppyDumpSignature_`). Identifiers stay as they are on purpose (`droppy*` functions and variables, `DROPPY_*` constants, storage key `drops_droppy_v1_`, Sheet tabs `DroppyContent` / `DroppyDumps`, actions `droppyContent` / `droppyDump`, `source: 'droppy'`): renaming them would orphan stored data and existing dump rows. Code comments still say "Droppy".
+- New constants `DROPPY_DEFAULT_NAME` / `DROPPY_OLD_DEFAULT_NAME` in `drops.html`: on load, a stored pet name that is exactly "DROPPY" becomes "DR-0-PPY". A player who deliberately kept "DROPPY" is moved too; nothing tells those two apart.
+- Old dumps keep the signature they were stored with ("DROPPY - login").
+- Rose's deployed Apps Script was still the very old version, so the whole `Code.gs` has to be replaced (not one line): copy the file over the old one, check `PHOTO_FOLDER_ID`, deploy a new version of the same deployment. Rose reported "done" on 10-12-2026; not verified against the live backend.
+- Nav label "DR-0-PPY" fits at 360 px width (checked, no overflow).
+
 ## Done in the third round (10-12-2026)
 - `drops-status.html` and `drops-admin.html` have the same six colour themes as the participant app, each with dark and light. A swatch row sits next to the light/dark button (admin: in the top bar, next to Refresh; admin now also has a light/dark button, it had none). Code: section "THEME" in each file; `ACCENTS` is a copy of the table in `drops.html` section 13, so a palette change must be made in all three files.
 - Colour and mode are stored per page, like the existing mode keys: `drops_status_accent_v1` / `drops_status_theme` and `drops_admin_accent_v1` / `drops_admin_theme`. They are deliberately not shared with `drops_accent_v1` (participant app), so a crew member's choice in the admin does not change the player app on the same device.
