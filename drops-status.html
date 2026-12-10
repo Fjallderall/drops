@@ -83,6 +83,16 @@
     padding: 12px 14px 8px; box-shadow: 0 8px 28px rgba(0,0,0,0.35);
   }
   .display-menu.open { display: block; }
+  .droppy-faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0 10px; }
+  .menu-heading { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .droppy-face-option {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px; min-height: 44px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--accent);
+    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
+  }
+  .droppy-face-option[aria-checked="true"] { border-color: var(--accent); color: var(--text); }
+  .droppy-face-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .droppy-face-option svg { display: block; overflow: visible; }
   .menu-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px; }
   .theme-switch { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 8px 0; }
   .theme-switch input { display: none; }
@@ -251,6 +261,8 @@
           <span class="theme-switch-track"></span>
           <span class="theme-switch-label">Light mode</span>
         </label>
+        <div class="menu-label menu-heading">Face</div>
+        <div class="droppy-faces" id="droppy-faces" role="radiogroup" aria-label="DR0PPY's face"></div>
       </div>
     </div>
   </header>
@@ -703,21 +715,76 @@ function countDroppyMeals(recentItems, dumps) {
     (red when starving) so it reads well from a distance. The shape and face follow the participant
     app (droppyFaceSvg in drops.html), reduced to lines: outline, highlight stroke, ring eyes with a
     stroke dot, hatched cheeks. The mood tier sets the mouth, cheeks and sweat drop. */
-function droppyStatusSvg(tier) {
+/** The faces to choose from (same names as the participant app). Each one draws its eyes as line art;
+    `calm` is true for the starving tier, where the highlights are left out. */
+const DROPPY_STATUS_FACES = {
+  round: { label: 'Round', eyes: (line, calm) => [52, 88].map(x => `<circle cx="${x}" cy="108" r="11" ${line} stroke-width="4"/>` + (calm ? '' : `<path d="M${x + 2} 106h.1" ${line} stroke-width="8"/>`)).join('') },
+  dots: { label: 'Dots', eyes: (line) => [52, 88].map(x => `<path d="M${x} 108h.1" ${line} stroke-width="13"/>`).join('') },
+  sleepy: { label: 'Sleepy', eyes: (line) => [52, 88].map(x => `<path d="M${x - 11} 108a11 11 0 0 0 22 0Z" ${line} stroke-width="4"/><path d="M${x - 13} 108h26" ${line} stroke-width="4"/>`).join('') },
+  sparkle: { label: 'Sparkle', eyes: (line, calm) => [52, 88].map(x => `<circle cx="${x}" cy="108" r="13" ${line} stroke-width="4"/>` + (calm ? '' : `<path d="M${x - 4} 103h.1" ${line} stroke-width="9"/><path d="M${x + 5} 113h.1" ${line} stroke-width="5"/>`)).join('') },
+  cat: { label: 'Cat',
+    eyes: (line, calm) => [52, 88].map(x => `<ellipse cx="${x}" cy="108" rx="10" ry="12" ${line} stroke-width="4"/>` + (calm ? '' : `<path d="M${x} 100v16" ${line} stroke-width="4"/>`)).join(''),
+    extras: (line) => `<path d="M34 118L14 114M34 124H12M34 130L14 134M106 118L126 114M106 124H128M106 130L126 134" ${line} stroke-width="3"/>` },
+  cyclops: { label: 'Cyclops', eyes: (line, calm) => `<circle cx="70" cy="103" r="15" ${line} stroke-width="4"/>` + (calm ? '' : `<path d="M75 97h.1" ${line} stroke-width="9"/>`) },
+};
+const STORAGE_KEY_FACE = 'drops_status_face_v1';
+let currentFace = 'round';
+
+/** DR0PPY's drop for the status monitor: line art only (no fills), drawn in the accent colour
+    (red when starving) so it reads well from a distance. The shape and face follow the participant
+    app (droppyFaceSvg in drops.html), reduced to lines: outline, highlight stroke, the chosen eyes,
+    hatched cheeks. The mood tier sets the mouth, cheeks and sweat drop. */
+function droppyStatusSvg(tier, faceKey, width) {
+  const face = DROPPY_STATUS_FACES[faceKey] || DROPPY_STATUS_FACES.round;
   const line = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
-  const dot = (x, y) => `<path d="M${x} ${y}h.1" ${line} stroke-width="8"/>`;
-  const eyes = [52, 88].map(x => `<circle cx="${x}" cy="108" r="11" ${line} stroke-width="4"/>` + (tier === 'urgent' ? '' : dot(x + 2, 106))).join('');
+  const eyes = face.eyes(line, tier === 'urgent') + (face.extras ? face.extras(line) : '');
   const mouth = { thriving: 'M60 124q10 11 20 0', ok: 'M62 128h16', struggling: 'M60 132q10-9 20 0', urgent: 'M58 132q4-8 8 0t8 0t8 0' }[tier];
   const cheeks = (tier === 'thriving' || tier === 'ok')
     ? `<path d="M33 128l5-6M39 130l5-6M96 128l5-6M102 130l5-6" ${line} stroke-width="3" opacity="0.8"/>` : '';
   const sweat = (tier === 'struggling' || tier === 'urgent')
     ? `<path d="M112 70c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14Z" ${line} stroke-width="3" opacity="0.8"/>` : '';
-  return '<svg viewBox="-6 -4 152 168" aria-hidden="true" focusable="false">' +
+  const size = width ? ` width="${width}" height="${Math.round(width * 168 / 152)}"` : '';
+  return `<svg viewBox="-6 -4 152 168"${size} aria-hidden="true" focusable="false">` +
     '<g class="droppy-body">' +
     `<path d="M70 8C70 8 22 66 22 104a48 48 0 0 0 96 0C118 66 70 8 70 8Z" ${line} stroke-width="4"/>` +
     `<path d="M44 92c0-12 6-24 14-34" ${line} stroke-width="5" opacity="0.8"/>` +
     eyes + cheeks + `<path d="${mouth}" ${line} stroke-width="4"/>` + sweat + '</g></svg>';
 }
+
+/** The "Face" choices in the settings menu. Built once; later calls only move the checkmark. */
+function renderFaceChoices() {
+  const box = document.getElementById('droppy-faces');
+  if (!box) return;
+  if (!box.children.length) {
+    Object.keys(DROPPY_STATUS_FACES).forEach(key => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'droppy-face-option';
+      button.dataset.face = key;
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-label', DROPPY_STATUS_FACES[key].label);
+      button.innerHTML = droppyStatusSvg('thriving', key, 44) + '<span>' + DROPPY_STATUS_FACES[key].label + '</span>';
+      button.onclick = () => setFace(key);
+      box.appendChild(button);
+    });
+  }
+  box.querySelectorAll('.droppy-face-option').forEach(button =>
+    button.setAttribute('aria-checked', button.dataset.face === currentFace ? 'true' : 'false'));
+}
+
+function setFace(key) {
+  if (!DROPPY_STATUS_FACES[key]) return;
+  currentFace = key;
+  try { localStorage.setItem(STORAGE_KEY_FACE, key); } catch (err) {}
+  renderFaceChoices();
+  const face = document.getElementById('droppy-face');
+  if (face && lastDroppyTier) face.innerHTML = droppyStatusSvg(lastDroppyTier, currentFace);
+}
+let lastDroppyTier = '';
+(function restoreFace() {
+  try { const saved = localStorage.getItem(STORAGE_KEY_FACE); if (DROPPY_STATUS_FACES[saved]) currentFace = saved; } catch (err) {}
+  renderFaceChoices();
+})();
 
 const DROPPY_HOP_MS = 600;          // must match the droppy-hop animation duration
 const DROPPY_WALK_PX_PER_S = 38;
@@ -767,7 +834,8 @@ async function renderDroppy(recentItems) {
   if (isNight && (tier === 'struggling' || tier === 'urgent')) tier = 'ok';
   const labels = { thriving: 'Well fed', ok: 'Stable', struggling: 'Getting hungry', urgent: 'Starving. No drops or drips for an hour.' };
   const face = document.getElementById('droppy-face');
-  face.innerHTML = droppyStatusSvg(tier);
+  lastDroppyTier = tier;
+  face.innerHTML = droppyStatusSvg(tier, currentFace);
   startDroppyWalk();
   face.setAttribute('role', 'img');
   face.setAttribute('aria-label', 'DR0PPy: ' + labels[tier]);

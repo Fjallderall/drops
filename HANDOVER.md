@@ -1,6 +1,7 @@
 # Drops: handover (10-12-2026)
 
 ## State
+- Status dashboard: DR0PPY face choice (six line-art faces) in the settings gear menu; stored per screen in localStorage (drops_status_face_v1), not per login.
 - Status dashboard: colour swatches and light/dark toggle moved into a settings gear (top right), same as the app.
 - Status dashboard: DR0PPy walks (hops) left and right inside its box, rests, repeats; off with reduced motion.
 - DR0PPy tab hint and About no longer mention sleeping hours (behaviour unchanged).
