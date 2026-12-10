@@ -29,7 +29,8 @@
 - `Code.gs` `handlePushDrop_` is idempotent: if the `id` is already in the Drops sheet it answers `ok` with `duplicate: true` and the stored IC datetime and photo url, and writes nothing (helper `findDropById_`). A retried push no longer creates a second row. **Needs a redeploy.**
 - `Code.gs` `doPost` routes `markDropDeleted` to `handleMarkDropDeleted_`. **Needs a redeploy.**
 - Notes are stored per callsign: `drops_notes_v2_<callsign lower case>` (`notesStorageKey`). On login `migrateLegacyNotes` moves that callsign's notes out of the old shared `drops_notes_v1` list (matched on author, case-insensitive); other callsigns' notes stay in the old list until they log in; it is removed when empty. `freshStorage` is now per callsign. One edge: a legacy list that was an empty `[]` counts as fresh, so the first reconcile for that callsign is skipped; `markDropDeleted` now covers deletions anyway.
-- Service worker cache bumped to `drops-shell-v3`.
+- Settings menu: the Reset note no longer mentions the Sheet (only "the datalake"); same in the reset confirmation. New "About" button next to "Show tutorial" opens the same About screen as the footer (`openAboutFromSettings`).
+- Service worker cache bumped to `drops-shell-v4`.
 
 ## Latest changes (10-12-2026)
 - Settings menu has "Reset app on this device": clears all `drops_*` localStorage, caches and the service worker, then reloads; nothing is sent to or removed from the Sheet.

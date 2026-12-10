@@ -468,6 +468,7 @@
   .display-menu .swatch-row { margin-bottom: 6px; gap: 0; flex-wrap: nowrap; }
   .display-menu .theme-switch { padding: 8px 0; }
   .tutorial-restart { margin-top: 10px; padding-left: 0; }
+  .menu-button-row { display: flex; flex-wrap: wrap; column-gap: 20px; }
   .privacy-heading { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
   .privacy-label { display: flex; align-items: flex-start; gap: 10px; text-transform: none; letter-spacing: 0; font-size: 0.85rem; color: var(--text); font-weight: 400; margin: 0; min-height: 44px; cursor: pointer; }
   .privacy-label input { width: 22px; height: 22px; min-height: 0; flex: none; margin-top: 1px; accent-color: var(--accent); }
@@ -595,9 +596,12 @@
         <span>Private drops are IC</span>
       </label>
       <p class="privacy-note" id="share-private-note"></p>
-      <button class="btn btn-ghost btn-sm tutorial-restart" onclick="startTutorialFromSettings()">Show tutorial</button>
+      <div class="menu-button-row">
+        <button class="btn btn-ghost btn-sm tutorial-restart" onclick="startTutorialFromSettings()">Show tutorial</button>
+        <button class="btn btn-ghost btn-sm tutorial-restart" onclick="openAboutFromSettings()">About</button>
+      </div>
       <div class="menu-label privacy-heading">Reset</div>
-      <p class="privacy-note">Clears this device only. The Sheet and the datalake are not touched.</p>
+      <p class="privacy-note">Clears this device only. The datalake is not touched.</p>
       <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="confirmResetApp()">Reset app on this device</button>
     </div>
   </header>
@@ -1121,12 +1125,12 @@ function logout() {
   });
 })();
 
-/* ── Reset: wipes everything this app keeps on this device. The Sheet and the datalake are not touched. ── */
+/* ── Reset: wipes everything this app keeps on this device. The datalake is not touched. ── */
 function confirmResetApp() {
   setDisplayMenu(false, false);
   showConfirm(
     'Reset the app on this device? Drops you have not pushed, drafts, settings and your login are deleted from this device. ' +
-    'Nothing in the Sheet or the datalake is removed. Export a backup in Lakes first if you need one.',
+    'Nothing in the datalake is removed. Export a backup in Lakes first if you need one.',
     resetApp,
     { confirmLabel: 'Reset app' }
   );
@@ -1151,6 +1155,11 @@ function openAbout() {
   endTutorial();
   showScreen('devnotes');
   window.scrollTo(0, 0);
+}
+/** The About button in the settings menu: closes the menu, then opens the same screen as the footer. */
+function openAboutFromSettings() {
+  setDisplayMenu(false, false);
+  openAbout();
 }
 function closeAbout() {
   if (screenBeforeAbout === 'login' || !state.username) showScreen('login');
