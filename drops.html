@@ -578,7 +578,7 @@
       <div class="menu-label privacy-heading">Privacy</div>
       <label class="privacy-label" for="share-private-toggle">
         <input type="checkbox" id="share-private-toggle" onchange="setSharePrivateDrops(this.checked)" />
-        <span>Organisers can read my private drops</span>
+        <span>Private drops can be stolen IC (organisers can read them)</span>
       </label>
       <p class="privacy-note" id="share-private-note"></p>
     </div>
@@ -1411,11 +1411,11 @@ function startHeartbeat() {
 }
 
 /* ── Sharing private drops with the organisers (consent) ──
-   Drops are not private in this app: with consent, copies of the drops a player keeps
-   private are sent to the admin-only PrivateMirror sheet. Nothing is shared until the player
-   agrees, which is asked once at the first login per callsign. The choice can be changed at
-   any time in Settings; switching off deletes the copies on the server again.
-   Stored per callsign on this device: '1' = agreed, '0' = declined, missing = not asked yet. */
+   The app is IC (in character): information in it can be stolen IC. Copies of the drops a player
+   keeps private are sent to the admin-only PrivateMirror sheet, but only after the player has seen
+   the IC warning at the first login (per callsign) and pressed "Understood". Nothing is shared before
+   that. The choice can be changed at any time in Settings; switching off deletes the copies again.
+   Stored per callsign on this device: '1' = sharing on, '0' = switched off, missing = warning not seen yet. */
 const STORAGE_KEY_SHARE_PRIVATE = 'drops_share_private_v1_';
 const STORAGE_KEY_WITHDRAW_PENDING = 'drops_withdraw_mirror_v1_';   // '1' = copies still have to be deleted on the server
 
@@ -1428,7 +1428,7 @@ function renderSharePrivateSetting() {
   const on = isSharingPrivateDrops();
   document.getElementById('share-private-toggle').checked = on;
   document.getElementById('share-private-note').textContent = on
-    ? 'On: the organisers can read the drops you keep private. Switch off to delete those copies. To have all your data deleted, ask the organisers.'
+    ? 'On: copies of the drops you keep private are readable by the organisers. Switch off to delete those copies. To have all your data deleted, ask the organisers.'
     : 'Off: drops you do not push stay on this device only. Pushed drops are public in the datalake anyway.';
 }
 
@@ -1442,21 +1442,23 @@ async function setSharePrivateDrops(wantsToShare) {
   renderSharePrivateSetting();
   if (wantsToShare) {
     state.notes.forEach(note => syncMirror(note));
-    showToast('Your private drops are now readable by the organisers. You can change this in Settings.');
+    showToast('Private drops are shared with the organisers. You can change this in Settings.');
   } else {
     await withdrawMirrorIfPending();
     showToast('Your private drops stay private. Shared copies are deleted.');
   }
 }
 
-/** Asks once per callsign. Closing the dialog without choosing keeps everything private and asks again next login. */
+/** In-character warning, shown once per callsign at the first login. "Understood" switches sharing on
+    (the player can switch it off in Settings). Closing the dialog some other way asks again next login. */
 function askForPrivateDropConsentIfNeeded() {
   if (readShareChoice() !== null) return;
   showConfirm(
-    'Drops are not private in this app. If you agree, the organisers can read the drops you keep in My Lake without pushing them. ' +
-    'You can change your mind any time in Settings (top right). To have your data deleted, ask the organisers.',
+    'Heads up: this is an IC app with IC information, and it can be stolen IC. ' +
+    'Drops you keep private are copied to where the organisers can read them, as part of the game. ' +
+    'You can switch that off in Settings (top right).',
     () => setSharePrivateDrops(true),
-    { confirmLabel: 'I agree', cancelLabel: 'Keep my drops private', confirmClass: 'btn-primary', onCancel: () => setSharePrivateDrops(false) }
+    { confirmLabel: 'Understood', confirmClass: 'btn-primary', hideCancel: true }
   );
 }
 
@@ -2179,6 +2181,7 @@ function showConfirm(message, onConfirm, options) {
   const noBtn = document.getElementById('confirm-no');
   yesBtn.textContent = options.confirmLabel || 'Confirm';
   noBtn.textContent = options.cancelLabel || 'Cancel';
+  noBtn.style.display = options.hideCancel ? 'none' : '';   // a notice with a single button
   yesBtn.className = 'btn ' + (options.confirmClass || 'btn-danger');
   confirmCallback = onConfirm;
   cancelCallback = options.onCancel || null;
