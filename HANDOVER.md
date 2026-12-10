@@ -26,6 +26,9 @@
 5. Apps Script URL and the shared password are readable in the public page source (known, accepted).
 6. Not touched yet: `drops-admin.html` and `drops-status.html` have no colour themes and no offline handling.
 
+## Private drops: consent (since this change)
+Private (unpushed) drops used to be mirrored silently to the admin-only `PrivateMirror` sheet. Now nothing is mirrored until the player agrees: a dialog at the first login per callsign ("Drops are not private in this app...", buttons I agree / Keep my drops private; closing it without choosing keeps things private and asks again next login). The choice can be changed in the Settings menu (top right, was the display menu), under Privacy. Stored per callsign per device (`drops_share_private_v1_<callsign>`: 1 / 0 / missing). Agreeing shares what is on the device; switching off calls the new backend action `withdrawMirror` (deletes that author's PrivateMirror rows, retried when offline). Players who never agree share nothing. Copies made earlier by the old silent version are NOT removed automatically: Rose wipes the `PrivateMirror` tab by hand. Requests to delete all data go to the organisers; the app says "the organisers" rather than a personal name (public page). **Needs a redeploy of Code.gs** for `withdrawMirror`. The old in-game "fishy mirror" easter egg (OOC comment in the source) is gone. Whether the admin page still needs `PrivateMirror` is an open question.
+
 ## Code conventions (asked for by Rose)
 The code must stay readable for people, not only for Claude: full descriptive names (no abbreviations like `dr`), a short comment above each section and each non-obvious function saying what it is for, and the same name for the same thing in the HTML, CSS and JS. Keep new code in the existing numbered sections.
 

@@ -216,6 +216,9 @@ function doPost(e) {
       case 'reconcileDeleted':
         result = handleReconcileDeleted_(body);
         break;
+      case 'withdrawMirror':
+        result = handleWithdrawMirror_(body);
+        break;
       case 'dismissMirrorEntry':
         result = handleDismissMirrorEntry_(body);
         break;  
@@ -582,6 +585,25 @@ function handleMirrorDrop_(body) {
   }, body.id);
 
   return { ok: true };
+}
+
+/**
+ * A player withdraws their consent: every PrivateMirror row of this author is deleted.
+ * (Private drops are only mirrored when the player switched on "share my private drops".)
+ */
+function handleWithdrawMirror_(body) {
+  const author = String(body.author || '').trim();
+  if (!author) return { error: 'Missing author' };
+  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const authorCol = headers.indexOf('author');
+  if (authorCol === -1) return { error: 'PrivateMirror sheet is missing the author column' };
+  const data = sheet.getDataRange().getValues();
+  let removed = 0;
+  for (let i = data.length - 1; i >= 1; i--) {   // bottom-up so row numbers stay valid
+    if (data[i][authorCol] === author) { sheet.deleteRow(i + 1); removed++; }
+  }
+  return { ok: true, removed: removed };
 }
 
 /** Upserts a "still here" timestamp for this author — called on login and

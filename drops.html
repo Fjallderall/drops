@@ -454,6 +454,10 @@
   .menu-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px; }
   .display-menu .swatch-row { margin-bottom: 6px; gap: 0; flex-wrap: nowrap; }
   .display-menu .theme-switch { padding: 8px 0; }
+  .privacy-heading { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .privacy-label { display: flex; align-items: flex-start; gap: 10px; text-transform: none; letter-spacing: 0; font-size: 0.85rem; color: var(--text); font-weight: 400; margin: 0; min-height: 44px; cursor: pointer; }
+  .privacy-label input { width: 22px; height: 22px; min-height: 0; flex: none; margin-top: 1px; accent-color: var(--accent); }
+  .privacy-note { font-size: 0.74rem; color: var(--text-muted); margin: 4px 0 0; }
   .device-row {
     display: flex; align-items: center; justify-content: flex-end; gap: 12px;
     margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
@@ -561,9 +565,9 @@
     <div id="topbar-right">
       <span id="topbar-user"></span>
       <button class="icon-btn" id="refresh-btn" onclick="refreshCurrentScreen()" aria-label="Refresh" title="Refresh">⟳</button>
-      <button class="icon-btn" id="display-btn" aria-label="Display settings" aria-expanded="false" aria-controls="display-menu" title="Colour and light/dark"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+      <button class="icon-btn" id="display-btn" aria-label="Settings" aria-expanded="false" aria-controls="display-menu" title="Settings: colour, light/dark, privacy"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
     </div>
-    <div id="display-menu" class="display-menu" role="group" aria-label="Display settings">
+    <div id="display-menu" class="display-menu" role="group" aria-label="Settings">
       <div class="menu-label">Colour</div>
       <div class="swatch-row" id="swatch-row" role="radiogroup" aria-label="Colour theme"></div>
       <label class="theme-switch" aria-label="Light mode">
@@ -571,6 +575,12 @@
         <span class="theme-switch-track"></span>
         <span class="theme-switch-label" id="theme-label">Light mode</span>
       </label>
+      <div class="menu-label privacy-heading">Privacy</div>
+      <label class="privacy-label" for="share-private-toggle">
+        <input type="checkbox" id="share-private-toggle" onchange="setSharePrivateDrops(this.checked)" />
+        <span>Organisers can read my private drops</span>
+      </label>
+      <p class="privacy-note" id="share-private-note"></p>
     </div>
   </header>
 
@@ -825,7 +835,8 @@
         <p>This is a single HTML file — no build step. All local data lives in
         <code>localStorage</code>; nothing leaves the device until you tap
         "Push" or "Dive" / view Home (which fetch from the shared
-        backend).</p>
+        backend). The one exception is opt-in: players can choose to share
+        their private drops with the organisers (Settings menu, top right).</p>
         <p>Backend: a Google Apps Script Web App (see <code>Code.gs</code>) backed
         by a Google Sheet. It exposes a small JSON API — <code>doGet</code> for
         reads (dive, recentDrops, rippleFeed, uplinks, statTopic) and
@@ -998,6 +1009,8 @@ function enterApp(username) {
   state.username = username;
   loadNotes();
   droppyLoad();
+  renderSharePrivateSetting();
+  withdrawMirrorIfPending();
   loadCachedIcMapping();
   syncDeletionReconcile();
   startHeartbeat();
@@ -1011,6 +1024,7 @@ function enterApp(username) {
   loadIcMapping();
   navigateTo('home');
   flushPushQueue();
+  askForPrivateDropConsentIfNeeded();
 }
 
 /** A reload keeps you signed in, as long as the access code has not changed. */
@@ -1396,11 +1410,71 @@ function startHeartbeat() {
   heartbeatInterval = setInterval(sendHeartbeat, 2 * 60 * 1000); // every 2 minutes
 }
 
-/** OOC message: Roos here, nice job finding this, this is indeed fishy as hell and IC whoever made this app is a much better actual programmer than I am. If you want to mess with it, your character probably can, please let me or an SL know about it. 
-    Silently mirrors a note to the admin-only PrivateMirror sheet. Never
-    surfaces errors to the player — this must be invisible and must never
-    block the normal save/push flow if the network hiccups. */
+/* ── Sharing private drops with the organisers (consent) ──
+   Drops are not private in this app: with consent, copies of the drops a player keeps
+   private are sent to the admin-only PrivateMirror sheet. Nothing is shared until the player
+   agrees, which is asked once at the first login per callsign. The choice can be changed at
+   any time in Settings; switching off deletes the copies on the server again.
+   Stored per callsign on this device: '1' = agreed, '0' = declined, missing = not asked yet. */
+const STORAGE_KEY_SHARE_PRIVATE = 'drops_share_private_v1_';
+const STORAGE_KEY_WITHDRAW_PENDING = 'drops_withdraw_mirror_v1_';   // '1' = copies still have to be deleted on the server
+
+function readShareChoice() {
+  try { return localStorage.getItem(STORAGE_KEY_SHARE_PRIVATE + state.username); } catch (err) { return null; }
+}
+function isSharingPrivateDrops() { return readShareChoice() === '1'; }
+
+function renderSharePrivateSetting() {
+  const on = isSharingPrivateDrops();
+  document.getElementById('share-private-toggle').checked = on;
+  document.getElementById('share-private-note').textContent = on
+    ? 'On: the organisers can read the drops you keep private. Switch off to delete those copies. To have all your data deleted, ask the organisers.'
+    : 'Off: drops you do not push stay on this device only. Pushed drops are public in the datalake anyway.';
+}
+
+/** Saves the player's choice. Agreeing shares what is already on this device; declining deletes shared copies. */
+async function setSharePrivateDrops(wantsToShare) {
+  try {
+    localStorage.setItem(STORAGE_KEY_SHARE_PRIVATE + state.username, wantsToShare ? '1' : '0');
+    if (wantsToShare) localStorage.removeItem(STORAGE_KEY_WITHDRAW_PENDING + state.username);
+    else localStorage.setItem(STORAGE_KEY_WITHDRAW_PENDING + state.username, '1');
+  } catch (err) {}
+  renderSharePrivateSetting();
+  if (wantsToShare) {
+    state.notes.forEach(note => syncMirror(note));
+    showToast('Your private drops are now readable by the organisers. You can change this in Settings.');
+  } else {
+    await withdrawMirrorIfPending();
+    showToast('Your private drops stay private. Shared copies are deleted.');
+  }
+}
+
+/** Asks once per callsign. Closing the dialog without choosing keeps everything private and asks again next login. */
+function askForPrivateDropConsentIfNeeded() {
+  if (readShareChoice() !== null) return;
+  showConfirm(
+    'Drops are not private in this app. If you agree, the organisers can read the drops you keep in My Lake without pushing them. ' +
+    'You can change your mind any time in Settings (top right). To have your data deleted, ask the organisers.',
+    () => setSharePrivateDrops(true),
+    { confirmLabel: 'I agree', cancelLabel: 'Keep my drops private', confirmClass: 'btn-primary', onCancel: () => setSharePrivateDrops(false) }
+  );
+}
+
+/** Deletes this callsign's shared copies on the server. Retries later when offline. */
+async function withdrawMirrorIfPending() {
+  if (!state.username || isSharingPrivateDrops()) return;
+  const pendingKey = STORAGE_KEY_WITHDRAW_PENDING + state.username;
+  try {
+    if (localStorage.getItem(pendingKey) !== '1') return;
+    const data = await apiPost('withdrawMirror', { author: state.username });
+    if (data && !data.error) localStorage.removeItem(pendingKey);
+  } catch (err) { /* offline or backend not updated yet: stays pending and is tried again */ }
+}
+
+/** Sends a copy of a note to the admin-only PrivateMirror sheet, but only for
+    players who opted in. Never surfaces errors and never blocks saving or pushing. */
 async function syncMirror(note) {
+  if (!isSharingPrivateDrops()) return;
   try {
     await apiPost('mirrorDrop', {
       id: note.id,
@@ -1421,7 +1495,7 @@ async function syncMirror(note) {
     deleted — a safety net for deletions whose direct ping never arrived. */
 async function syncDeletionReconcile() {
   // On a device that has never stored a drop, "nothing here" does not mean "all deleted".
-  if (state.freshStorage) return;
+  if (state.freshStorage || !isSharingPrivateDrops()) return;
   try {
     await apiPost('reconcileDeleted', {
       author: state.username,
@@ -1589,7 +1663,7 @@ function deleteDropConfirm() {
     const deletedId = currentDropId;
     state.notes = state.notes.filter(n => n.id !== deletedId);
     saveNotes();
-    apiPost('markDropDeleted', { id: deletedId }).catch(() => {}); // best-effort, silent
+    if (isSharingPrivateDrops()) apiPost('markDropDeleted', { id: deletedId }).catch(() => {}); // best-effort, silent
     navigateTo('lake');
   });
 }
@@ -2343,6 +2417,7 @@ function updateQueueBadge() {
 }
 
 async function flushPushQueue() {
+  withdrawMirrorIfPending();   // retry a pending withdrawal of shared copies
   if (flushingQueue || !state.username || navigator.onLine === false) return;
   const queue = pendingNotes().filter(n => !pushInFlight.has(n.id));
   if (!queue.length) return;
