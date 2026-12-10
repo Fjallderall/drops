@@ -608,6 +608,11 @@
   .droppy-drip[hidden] { display: none; }
   .droppy-drip-text { font-size: 0.9rem; color: var(--text); overflow-wrap: anywhere; }
   .droppy-drip-from { margin-top: 6px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--accent); overflow-wrap: anywhere; }
+  .droppy-faces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: var(--gap); }
+  .droppy-face-option { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px; min-height: 44px; background: var(--surface); border: 1px solid var(--border); color: var(--accent); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+  .droppy-face-option[aria-checked="true"] { border-color: var(--accent); background: var(--surface-2); color: var(--text); }
+  .droppy-face-option svg { overflow: visible; color: var(--accent); }
+  .droppy-face-option .droppy-body { animation: none; }
   .droppy-hint { font-size: 0.74rem; color: var(--text-muted); margin-top: 6px; }
   .droppy-home { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: var(--gap); color: var(--text); font-family: var(--font-ui); cursor: pointer; min-height: 56px; }
   .droppy-home:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -877,6 +882,9 @@
         <div id="droppy-fetch-status" class="status-bar" style="margin-top:var(--gap)"></div>
         <div class="droppy-hint">Save and push drops to feed DR0PPy. It sleeps from 20:00 to 11:00.</div>
       </div>
+
+      <div class="section-heading">Face</div>
+      <div class="droppy-faces" id="droppy-faces" role="radiogroup" aria-label="DR0PPy's face"></div>
 
       <div class="field">
         <label for="droppy-dump">Drip into the lake</label>
@@ -2911,16 +2919,47 @@ const DROPPY_SCENE_PROPS = {
    colour (the danger colour when urgent, via the button's `color`), the eyes the page
    background. The mood tier sets eyes and mouth; `look` is a short-lived expression that
    goes with a line from the Sheet (see droppyReact); `eyesClosed` is the blink. */
-function droppyFaceSvg(tier, eyesClosed, look, prop) {
+/* ── Faces the player can choose (DR0PPy tab, "Face"). A face is the eyes plus small extras;
+   the mood tier and the current reaction still decide mouth, cheeks and sweat.
+   c = { ink, x, y, shine }: eye colour, where the pupils look (x, y) and whether to draw highlights. ── */
+const DROPPY_EYE_LEFT = 52, DROPPY_EYE_RIGHT = 88, DROPPY_EYE_Y = 108;
+const droppyTwoEyes = (c, radius, shineSize) =>
+  [DROPPY_EYE_LEFT, DROPPY_EYE_RIGHT].map(cx => {
+    const eye = `<circle cx="${cx + c.x}" cy="${DROPPY_EYE_Y + c.y}" r="${radius}" fill="${c.ink}"/>`;
+    return eye + (c.shine && shineSize ? `<circle cx="${cx + 4 + c.x}" cy="${DROPPY_EYE_Y - 4 + c.y}" r="${shineSize}" fill="var(--text)"/>` : '');
+  }).join('');
+const DROPPY_FACES = {
+  round: { label: 'Round', eyes: c => droppyTwoEyes(c, 11, 4) },
+  dots:  { label: 'Dots',  eyes: c => droppyTwoEyes(c, 6, 0) },
+  sleepy: { label: 'Sleepy', eyes: c => [DROPPY_EYE_LEFT, DROPPY_EYE_RIGHT].map(cx =>
+      `<path d="M${cx - 11 + c.x} ${DROPPY_EYE_Y + c.y}a11 11 0 0 0 22 0Z" fill="${c.ink}"/><path d="M${cx - 13 + c.x} ${DROPPY_EYE_Y + c.y}h26" stroke="${c.ink}" stroke-width="4" stroke-linecap="round"/>`).join('') },
+  sparkle: { label: 'Sparkle', eyes: c => [DROPPY_EYE_LEFT, DROPPY_EYE_RIGHT].map(cx =>
+      `<circle cx="${cx + c.x}" cy="${DROPPY_EYE_Y + c.y}" r="13" fill="${c.ink}"/>` +
+      (c.shine ? `<circle cx="${cx - 4 + c.x}" cy="${DROPPY_EYE_Y - 5 + c.y}" r="5" fill="var(--text)"/><circle cx="${cx + 5 + c.x}" cy="${DROPPY_EYE_Y + 5 + c.y}" r="2.5" fill="var(--text)"/>` : '')).join('') },
+  cat: { label: 'Cat',
+    eyes: c => [DROPPY_EYE_LEFT, DROPPY_EYE_RIGHT].map(cx =>
+      `<ellipse cx="${cx + c.x}" cy="${DROPPY_EYE_Y + c.y}" rx="10" ry="12" fill="${c.ink}"/>` +
+      (c.shine ? `<ellipse cx="${cx + c.x}" cy="${DROPPY_EYE_Y + c.y}" rx="3" ry="9" fill="var(--text)"/>` : '')).join(''),
+    extras: () => '<path d="M34 118L14 114M34 124H12M34 130L14 134M106 118L126 114M106 124H128M106 130L126 134" stroke="var(--text)" stroke-width="3" stroke-linecap="round" fill="none"/>' },
+  cyclops: { label: 'Cyclops',
+    eyes: c => `<circle cx="${70 + c.x}" cy="${106 + c.y}" r="17" fill="${c.ink}"/>` + (c.shine ? `<circle cx="${76 + c.x}" cy="${99 + c.y}" r="6" fill="var(--text)"/>` : ''),
+    closed: c => `<path d="M54 108q16-13 32 0" fill="none" stroke="${c.ink}" stroke-width="4" stroke-linecap="round"/>` },
+};
+const DROPPY_DEFAULT_FACE = 'round';
+function droppyFaceKey(key) { return DROPPY_FACES[key] ? key : DROPPY_DEFAULT_FACE; }
+
+function droppyFaceSvg(tier, eyesClosed, look, prop, faceKey, width) {
   const ink = 'var(--bg)';
+  const face = DROPPY_FACES[droppyFaceKey(faceKey || (droppy && droppy.face))];
   const closed = eyesClosed || look === 'sleep';
   // Where the pupils sit: 'side' glances away (thinking), 'down' looks into the lake.
   const lookX = look === 'side' ? 6 : 0;
   const lookY = look === 'down' ? 6 : 0;
+  const c = { ink, x: lookX, y: lookY, shine: tier !== 'urgent' };
   const eyes = closed
-    ? `<path d="M41 108q11-9 22 0M77 108q11-9 22 0" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round"/>`
-    : `<circle cx="${52 + lookX}" cy="${108 + lookY}" r="11" fill="${ink}"/><circle cx="${88 + lookX}" cy="${108 + lookY}" r="11" fill="${ink}"/>` +
-      (tier === 'urgent' ? '' : `<circle cx="${56 + lookX}" cy="${104 + lookY}" r="4" fill="var(--text)"/><circle cx="${92 + lookX}" cy="${104 + lookY}" r="4" fill="var(--text)"/>`);
+    ? (face.closed ? face.closed(c) : `<path d="M41 108q11-9 22 0M77 108q11-9 22 0" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round"/>`)
+    : face.eyes(c);
+  const extras = face.extras ? face.extras(c) : '';
   const happy = look === 'happy' || look === 'chew' || look === 'puff';
   const showBlush = tier === 'thriving' || tier === 'ok' || happy || look === 'sleep';
   const blushSize = look === 'puff' ? 11 : 8;
@@ -2944,13 +2983,30 @@ function droppyFaceSvg(tier, eyesClosed, look, prop) {
   const mouthPath = lookMouths[look] || mouths[tier] || mouths.ok;
   const mouth = `<g class="droppy-mouth"><path d="${mouthPath}" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>`;
   const sweat = (tier === 'struggling' || tier === 'urgent' || look === 'sad') ? '<path d="M112 70c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14Z" fill="var(--text)" opacity="0.7"/>' : '';
-  return '<svg viewBox="0 0 140 160" width="120" height="137" aria-hidden="true" focusable="false" style="display:block;margin:0 auto">' +
+  const w = width || 120;
+  return '<svg viewBox="0 0 140 160" width="' + w + '" height="' + Math.round(w * 160 / 140) + '" aria-hidden="true" focusable="false" style="display:block;margin:0 auto">' +
     '<ellipse class="droppy-ring" cx="70" cy="150" rx="26" ry="6"/><ellipse class="droppy-ring droppy-ring-late" cx="70" cy="150" rx="26" ry="6"/>' +
     '<g class="droppy-body">' +
     '<path d="M70 8C70 8 22 66 22 104a48 48 0 0 0 96 0C118 66 70 8 70 8Z" fill="currentColor" stroke="var(--text)" stroke-width="4" stroke-linejoin="round"/>' +
     '<path d="M44 92c0-12 6-24 14-34" fill="none" stroke="var(--text)" stroke-width="5" stroke-linecap="round" opacity="0.8"/>' +
-    eyes + blush + mouth + sweat + (DROPPY_WORN_PROPS[prop] ? '<g class="droppy-prop">' + DROPPY_WORN_PROPS[prop] + '</g>' : '') + '</g>' +
+    extras + eyes + blush + mouth + sweat + (DROPPY_WORN_PROPS[prop] ? '<g class="droppy-prop">' + DROPPY_WORN_PROPS[prop] + '</g>' : '') + '</g>' +
     (DROPPY_SCENE_PROPS[prop] || '') + '</svg>';
+}
+/** The "Face" choices on the DR0PPy tab: one preview per face, drawn in the current mood. */
+function droppyRenderFaceChoices() {
+  const box = document.getElementById('droppy-faces');
+  if (!box) return;
+  const chosen = droppyFaceKey(droppy.face);
+  box.innerHTML = Object.keys(DROPPY_FACES).map(key =>
+    '<button type="button" class="droppy-face-option" role="radio" aria-checked="' + (key === chosen) + '" aria-label="' + escapeHtml(DROPPY_FACES[key].label) + '" onclick="droppySetFace(\'' + key + '\')">' +
+    droppyFaceSvg('thriving', false, '', '', key, 52) + '<span>' + escapeHtml(DROPPY_FACES[key].label) + '</span></button>').join('');
+}
+function droppySetFace(key) {
+  if (!DROPPY_FACES[key] || droppyFaceKey(droppy.face) === key) return;
+  droppy.face = key;
+  droppyPersist();
+  droppyRender();
+  droppyReact('behaviour', '');   // a small ripple so the change is seen
 }
 /* Draws the face for the current mood. `emote` is only remembered between redraws
    (the emoticon of the old ASCII face); `eyesClosed` is true for the length of a blink.
@@ -3062,6 +3118,7 @@ function droppyRender() {
       (droppy.lastDrip.name ? '<div class="droppy-drip-from">' + escapeHtml(droppy.lastDrip.name) + '</div>' : '');
     dripCard.hidden = false;
   } else { dripCard.hidden = true; dripCard.innerHTML = ''; }
+  droppyRenderFaceChoices();
   document.getElementById('droppy-log').innerHTML = droppy.log.map(e =>
     '<div><span class="t">' + escapeHtml(formatClock(e.t)) + '</span>' + escapeHtml(e.text) + '</div>').join('');
 }
