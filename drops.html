@@ -507,9 +507,12 @@
   .sky-item:not(.sky-planet-item) { z-index: 2; }
   .sky-info { margin-top: 8px; font-size: 0.85rem; min-height: 3.2em; }
   .sky-unlock-text { font-size: 0.8rem; color: var(--text-muted); margin: 8px 0 0; }
-  .sky-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-  .sky-picker-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .sky-picker-faction { font-size: 0.72rem; color: var(--text-muted); width: 100%; }
+  .sky-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 8px; max-height: 55vh; overflow-y: auto; border: 1px solid var(--border-strong, var(--border)); border-radius: 8px; background: var(--surface, transparent); }
+  .sky-card { flex-shrink: 0; display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 64px; padding: 8px; background: transparent; color: var(--text); border: 2px solid var(--border); border-radius: 8px; cursor: pointer; font: inherit; font-size: 0.8rem; }
+  .sky-card.chosen { background: var(--accent-muted); }
+  .sky-card-art { flex: 0 0 56px; height: 56px; display: block; }
+  .sky-card-faction { font-size: 0.72rem; }
+  #sky-btn.has-pick::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 2px; }
   .sky-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 0.75rem; color: var(--text-muted); }
   .sky-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 
@@ -1244,6 +1247,7 @@ function enterApp(username) {
   updateQueueBadge();
   loadIcMapping();
   skyUpdateCount();
+  skyFetchServerCounts();
   navigateTo('home');
   flushPushQueue();
   askForPrivateDropConsentIfNeeded();
@@ -1352,7 +1356,7 @@ function navigateTo(name, isGoingBack) {
   if (name === 'dive') { renderDiveStreamFilters(); if (!diveResults.length || Date.now() - diveLoadedAt > 30000) performDive(); }
   if (name === 'lake') { renderLakeList(); }
   if (name === 'droppy') droppyOpen(); else droppyClose();
-  if (name === 'sky') skyRender();
+  if (name === 'sky') { skyRender(); skyFetchServerCounts(); }
   updateDraftDot();
 }
 
@@ -1437,7 +1441,7 @@ function hideProgress(elId) {
    It only appears after BUSY_BAR_DELAY_MS, so quick answers do not flash it. Background work
    (heartbeat, mirror copies, reconcile, stream suggestions, the date mapping) stays quiet. */
 const BUSY_BAR_DELAY_MS = 300;
-const QUIET_ACTIONS = ['heartbeat', 'reconcileDeleted', 'mirrorDrop', 'markDropDeleted', 'icMapping', 'allStreams'];
+const QUIET_ACTIONS = ['heartbeat', 'reconcileDeleted', 'mirrorDrop', 'markDropDeleted', 'icMapping', 'allStreams', 'intelCount'];
 let busyRequests = 0, busyBarTimer = null;
 async function withBusyBar(action, task) {
   if (QUIET_ACTIONS.indexOf(action) !== -1) return task();
@@ -3425,6 +3429,7 @@ async function droppySendDump() {
    ================================================================ */
 const STORAGE_KEY_SKY = 'drops_sky_v1_';
 const STORAGE_KEY_PLANETS = 'drops_planets_v1_';
+const STORAGE_KEY_INTEL = 'drops_intel_v1_';
 const SKY_STARS_PER_PLANET = 5;   // stars needed for each extra planet; change freely
 const SKY_START_PLANET = 'Eos';
 const SKY_FACTION_HUES = { Aquila: 210, Dugo: 4, Ekanesh: 145, Pendzal: 30, Sona: 330, Eos: 200 };
@@ -3478,6 +3483,7 @@ const SKY_STAR_POINTS = '12,2 15,9 22,9.5 16.5,14 18.5,21.5 12,17.5 5.5,21.5 7.5
 const SKY_KEY_STEP = 0.02;
 let skySelectedPlanet = '';
 let skyPickerOpen = false;
+let skyPickerChoice = '';
 
 function skyHash(text) {
   let hash = 0;
@@ -3501,14 +3507,37 @@ function skyUnlockedPlanets() {
 function skySaveUnlocked(list) {
   try { localStorage.setItem(STORAGE_KEY_PLANETS + state.username, JSON.stringify(list)); } catch (err) {}
 }
-/** Ids of all intel: drops this login pushed, plus drips (kept in DR0PPy's fed list as "push:drip:<time>"). */
+/** What the server counted for this login (pushed drops and drips), kept for the next visit and other devices. */
+function skyLoadServerCounts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_INTEL + state.username) || 'null');
+    if (saved && Number.isFinite(saved.drops) && Number.isFinite(saved.drips)) return saved;
+  } catch (err) {}
+  return { drops: 0, drips: 0 };
+}
+/** Asks the server how much intel this login has sent. Quiet: failing offline changes nothing. */
+async function skyFetchServerCounts() {
+  if (!state.username) return;
+  try {
+    const data = await apiGet('intelCount', { author: state.username });
+    if (data && !data.error && Number.isFinite(data.drops) && Number.isFinite(data.drips)) {
+      localStorage.setItem(STORAGE_KEY_INTEL + state.username, JSON.stringify({ drops: data.drops, drips: data.drips }));
+      skyUpdateCount();
+      if (document.getElementById('screen-sky').classList.contains('active')) skyRender();
+    }
+  } catch (err) { /* offline: the saved numbers stay */ }
+}
+/** Ids of all intel, one per star. Drops this login pushed and drips known on this device keep their own id
+    (so their star keeps its place); when the server counted more (another device, a reset), the rest get
+    numbered stand-in ids. */
 function skyStarIds() {
-  const ids = new Set();
-  state.notes.filter(n => n.pushed).forEach(n => ids.add(String(n.id)));
-  if (droppy && Array.isArray(droppy.fedIds)) {
-    droppy.fedIds.filter(t => t.startsWith('push:drip:')).forEach(t => ids.add(t.slice('push:'.length)));
-  }
-  return [...ids];
+  const dropIds = state.notes.filter(n => n.pushed).map(n => 'drop:' + n.id);
+  const dripIds = (droppy && Array.isArray(droppy.fedIds))
+    ? droppy.fedIds.filter(t => t.startsWith('push:drip:')).map(t => t.slice('push:'.length)) : [];
+  const server = skyLoadServerCounts();
+  for (let i = dropIds.length; i < server.drops; i++) dropIds.push('extra-drop:' + i);
+  for (let i = dripIds.length; i < server.drips; i++) dripIds.push('extra-drip:' + i);
+  return dropIds.concat(dripIds);
 }
 /** How many planets the player may still unlock with the stars earned so far. */
 function skyPlanetPicksAvailable() {
@@ -3637,7 +3666,7 @@ function skyEnableMoving(item) {
     skyStorePosition(item);
   });
 }
-/** The card under the map: the tapped planet, and the planet picker when a new planet has been earned. */
+/** The card under the map: the tapped planet, and the way to unlock a new one when it has been earned. */
 function skyRenderInfo() {
   const unlocked = skyUnlockedPlanets();
   const info = document.getElementById('sky-info');
@@ -3649,32 +3678,39 @@ function skyRenderInfo() {
   const starsNeeded = SKY_STARS_PER_PLANET - (skyStarIds().length % SKY_STARS_PER_PLANET);
   const locked = SKY_PLANETS.filter(p => !unlocked.includes(p.name));
   const box = document.getElementById('sky-unlock');
+  document.getElementById('sky-btn').classList.toggle('has-pick', picks > 0 && locked.length > 0);
   if (!locked.length) { box.innerHTML = '<p class="sky-unlock-text">Every planet is unlocked.</p>'; return; }
   if (picks < 1) {
     box.innerHTML = '<p class="sky-unlock-text">' + starsNeeded + (starsNeeded === 1 ? ' more star' : ' more stars') + ' until you can unlock a planet.</p>';
     return;
   }
-  let html = '<button class="btn btn-secondary btn-sm" type="button" onclick="skyTogglePicker()" aria-expanded="' + skyPickerOpen + '">Unlock a planet (' + picks + ')</button>';
+  let html = '<button class="btn btn-primary btn-sm" type="button" onclick="skyTogglePicker()" aria-expanded="' + skyPickerOpen + '">'
+    + (skyPickerOpen ? 'Close' : 'Choose a new planet (' + picks + ')') + '</button>';
   if (skyPickerOpen) {
-    html += '<div class="sky-picker">';
+    html += '<div class="sky-picker" role="group" aria-label="Planets you can unlock">';
     Object.keys(SKY_FACTION_COLOURS).forEach(faction => {
-      const names = locked.filter(p => p.faction === faction);
-      if (!names.length) return;
-      html += '<div class="sky-picker-group"><span class="sky-picker-faction">' + escapeHtml(faction) + '</span>'
-        + names.map(p => '<button type="button" class="stream-chip selectable" style="border-color:' + SKY_FACTION_COLOURS[faction] + '" onclick="skyUnlock(\'' + p.name.replace(/'/g, "\\'") + '\')">' + escapeHtml(p.name) + '</button>').join('') + '</div>';
+      locked.filter(p => p.faction === faction).forEach(p => {
+        const chosen = p.name === skyPickerChoice;
+        html += '<button type="button" class="sky-card' + (chosen ? ' chosen' : '') + '" aria-pressed="' + chosen + '" data-planet="' + escapeHtml(p.name) + '" style="border-color:' + (chosen ? SKY_FACTION_COLOURS[faction] : 'var(--border)') + '">'
+          + '<span class="sky-card-art">' + skyPlanetSvg(p) + '</span>'
+          + '<span class="sky-card-text"><strong>' + escapeHtml(p.name) + '</strong> <span class="sky-card-faction" style="color:' + SKY_FACTION_COLOURS[faction] + '">' + escapeHtml(p.faction) + '</span><br>' + escapeHtml(p.fact) + '</span></button>';
+      });
     });
-    html += '</div>';
+    html += '</div><button class="btn btn-primary" type="button" style="margin-top:8px;width:100%" onclick="skyConfirmUnlock()"' + (skyPickerChoice ? '' : ' disabled') + '>'
+      + (skyPickerChoice ? 'Unlock ' + escapeHtml(skyPickerChoice) : 'Pick a planet') + '</button>';
   }
   box.innerHTML = html;
+  box.querySelectorAll('.sky-card').forEach(card => { card.onclick = () => { skyPickerChoice = card.dataset.planet; skyRenderInfo(); }; });
 }
-function skyTogglePicker() { skyPickerOpen = !skyPickerOpen; skyRenderInfo(); }
-function skyUnlock(name) {
-  if (skyPlanetPicksAvailable() < 1) return;
+function skyTogglePicker() { skyPickerOpen = !skyPickerOpen; skyPickerChoice = ''; skyRenderInfo(); }
+function skyConfirmUnlock() {
+  if (!skyPickerChoice || skyPlanetPicksAvailable() < 1) return;
   const unlocked = skyUnlockedPlanets();
-  if (unlocked.includes(name) || !SKY_PLANETS.some(p => p.name === name)) return;
-  unlocked.push(name);
+  if (unlocked.includes(skyPickerChoice) || !SKY_PLANETS.some(p => p.name === skyPickerChoice)) return;
+  unlocked.push(skyPickerChoice);
   skySaveUnlocked(unlocked);
-  skySelectedPlanet = name;
+  skySelectedPlanet = skyPickerChoice;
+  skyPickerChoice = '';
   skyPickerOpen = false;
   skyRender();
 }

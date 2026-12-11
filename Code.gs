@@ -172,6 +172,9 @@ function doGet(e) {
       case 'droppyContent':
         result = handleDroppyContent_();
         break;
+      case 'intelCount':
+        result = handleIntelCount_(e.parameter);
+        break;
       case 'onlineCount':
         result = handleOnlineCount_(e.parameter);
         break;
@@ -947,6 +950,19 @@ function handleDive_(params) {
 
   rows.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
   return { results: rows.map(r => pickFields_(r, DIVE_VISIBLE_FIELDS)) };
+}
+
+/** Public: how many pieces of intel a login has sent, for the star count in the app (so a new device
+    can show the right number). Drops = rows in the Drops sheet by this author that were not written
+    by DR0PPy; drips = rows in the DroppyDumps sheet by this author. Counts only, no content. */
+function handleIntelCount_(params) {
+  const author = String(params.author || '').trim().toLowerCase();
+  if (!author) return { error: 'Missing author.' };
+  const drops = readSheetAsObjects_(SHEETS.DROPS)
+    .filter(r => String(r.author).trim().toLowerCase() === author && String(r.source) !== 'droppy').length;
+  const drips = readSheetAsObjects_(SHEETS.DROPPY_DUMPS)
+    .filter(r => String(r.author).trim().toLowerCase() === author).length;
+  return { drops: drops, drips: drips };
 }
 
 function handleRecentDrops_(params) {
