@@ -2565,8 +2565,16 @@ function onStreamsChanged(id) {
   if (id === 'field-streams') saveDraftSoon();
 }
 
-/** Streams already in the datalake (last known copy) plus the ones in local drops, most used first. */
-function getKnownStreams() {
+/** Starter streams offered in the tag input before anyone has used them (same list as the status dashboard). */
+const SUGGESTED_STREAMS = [
+  'rumour', 'faction', 'politics', 'law', 'crime', 'smuggling', 'trade', 'docks', 'corruption', 'occult',
+  'religion', 'medical', 'science', 'technology', 'military', 'resources', 'travel', 'signals', 'anomaly',
+  'missing-persons', 'mystery', 'weather', 'people', 'places'
+];
+
+/** Streams already in the datalake (last known copy) plus the ones in local drops, most used first.
+    With includeSuggestions the starter streams follow at the end (tag input only; the Dive filter shows streams in use). */
+function getKnownStreams(includeSuggestions = false) {
   const counts = new Map();
   const c = cacheGet('streams');
   if (c && c.data && Array.isArray(c.data.streams)) {
@@ -2576,13 +2584,17 @@ function getKnownStreams() {
   state.notes.forEach(n => (n.streams || '').split(',').map(s => s.trim()).filter(Boolean).forEach(s => {
     if (!lower.has(s.toLowerCase())) { counts.set(s, 0); lower.add(s.toLowerCase()); }
   }));
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]);
+  const knownNames = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]);
+  // Starter streams come last, so a stream that is actually in use always ranks above a suggestion.
+  const alreadyListed = new Set(knownNames.map(n => n.toLowerCase()));
+  if (!includeSuggestions) return knownNames;
+  return knownNames.concat(SUGGESTED_STREAMS.filter(n => !alreadyListed.has(n)));
 }
 
 function addStream(id, raw) {
   let tag = String(raw).trim().replace(/\s+/g, ' ');
   if (!tag) return;
-  const known = getKnownStreams().find(n => n.toLowerCase() === tag.toLowerCase());
+  const known = getKnownStreams(true).find(n => n.toLowerCase() === tag.toLowerCase());
   if (known) tag = known; // reuse the existing spelling instead of creating a near-duplicate
   const list = getStreamList(id);
   if (!list.some(t => t.toLowerCase() === tag.toLowerCase())) list.push(tag);
@@ -2622,7 +2634,7 @@ function renderStreamSuggestions(id) {
   if (!box || !entry) return;
   const q = entry.value.trim().toLowerCase();
   const chosen = new Set(getStreamList(id).map(s => s.toLowerCase()));
-  const names = getKnownStreams()
+  const names = getKnownStreams(true)
     .filter(n => !chosen.has(n.toLowerCase()) && (!q || n.toLowerCase().includes(q)))
     .slice(0, q ? 8 : 6);
   box.innerHTML = '';
