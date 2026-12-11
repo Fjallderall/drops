@@ -499,11 +499,17 @@
   #sky-btn svg { width: 16px; height: 16px; }
   :root { --sky-gold: #f2c14e; }
   [data-theme="light"] { --sky-gold: #9a6b00; }
-  .sky-field { position: relative; height: 60vh; min-height: 320px; background: #0a131b; border: 1px solid var(--border); border-radius: 8px; touch-action: none; overflow: hidden; }
+  .sky-field { position: relative; height: 62vh; min-height: 420px; background: #0a131b; border: 1px solid var(--border); border-radius: 8px; touch-action: none; overflow: hidden; }
   .sky-item { position: absolute; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: grab; border-radius: 50%; touch-action: none; user-select: none; }
   .sky-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .sky-item.dragging { cursor: grabbing; z-index: 5; }
-  .sky-planet { color: #0a131b; font-size: 0.65rem; font-weight: 600; text-align: center; line-height: 1; }
+  .sky-planet-item { background: transparent; border: 0; padding: 0; cursor: pointer; z-index: 1; }
+  .sky-item:not(.sky-planet-item) { z-index: 2; }
+  .sky-info { margin-top: 8px; font-size: 0.85rem; min-height: 3.2em; }
+  .sky-unlock-text { font-size: 0.8rem; color: var(--text-muted); margin: 8px 0 0; }
+  .sky-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .sky-picker-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sky-picker-faction { font-size: 0.72rem; color: var(--text-muted); width: 100%; }
   .sky-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 0.75rem; color: var(--text-muted); }
   .sky-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 
@@ -932,7 +938,9 @@
       <p id="sky-summary" style="font-size:0.85rem;color:var(--text-muted);margin:0 0 8px"></p>
       <div class="sky-field" id="sky-field" aria-label="Your sky. Drag stars and planets, or focus one and use the arrow keys."></div>
       <div class="sky-legend" id="sky-legend"></div>
-      <button class="btn btn-ghost btn-sm" type="button" style="margin-top:8px" onclick="skyReset()">Reset positions</button>
+      <div class="sky-info" id="sky-info" aria-live="polite"></div>
+      <div id="sky-unlock"></div>
+      <button class="btn btn-ghost btn-sm" type="button" style="margin-top:8px" onclick="skyReset()">Reset stars</button>
     </section>
 
     <!-- ══════════════════════════ SCREEN: OFFGAME / DEVNOTES (hidden) ══════════════════════════ -->
@@ -3410,29 +3418,88 @@ async function droppySendDump() {
 }
 
 /* ================================================================
-   SKY: one gold star per piece of intel (a pushed drop or a drip), plus planets.
-   Stars and planets can be dragged; positions are kept per login on this device
-   (fractions of the field, so they survive other screen sizes).
+   SKY: one gold star per piece of intel (a pushed drop or a drip) and a map of planets.
+   Stars can be dragged; planets sit at fixed places on the map (grid A-F by 1-4, from the lore).
+   Every login starts with Eos; each SKY_STARS_PER_PLANET stars earns the right to unlock one more
+   planet of choice. Star positions and unlocked planets are kept per login on this device.
    ================================================================ */
 const STORAGE_KEY_SKY = 'drops_sky_v1_';
+const STORAGE_KEY_PLANETS = 'drops_planets_v1_';
+const SKY_STARS_PER_PLANET = 5;   // stars needed for each extra planet; change freely
+const SKY_START_PLANET = 'Eos';
+const SKY_FACTION_HUES = { Aquila: 210, Dugo: 4, Ekanesh: 145, Pendzal: 30, Sona: 330, Eos: 200 };
 const SKY_FACTION_COLOURS = { Aquila: '#5aa9e6', Dugo: '#e5605a', Ekanesh: '#5cc08a', Pendzal: '#f0a04b', Sona: '#e58ab8', Eos: '#9aa5ad' };
-/* Placeholder planets: replace with the real list (name + faction, optional start position as fractions of the field). */
+const SKY_GRID_COLUMNS = 'ABCDEF';
+const SKY_GRID_ROWS = 4;
+/* Planets from the lore file: [name, faction, grid cell, fact]. Size is only in the lore for the ones in
+   SKY_LORE_SIZES; every other planet gets a decorative size worked out from its name. */
 const SKY_PLANETS = [
-  { name: 'Planet A', faction: 'Aquila',  x: 0.15, y: 0.22 },
-  { name: 'Planet B', faction: 'Dugo',    x: 0.70, y: 0.18 },
-  { name: 'Planet C', faction: 'Ekanesh', x: 0.42, y: 0.58 },
-  { name: 'Planet D', faction: 'Pendzal', x: 0.78, y: 0.68 },
-  { name: 'Planet E', faction: 'Sona',    x: 0.14, y: 0.76 },
-  { name: 'Eos',      faction: 'Eos',     x: 0.52, y: 0.10 }
-];
+  ['Accipiter','Aquila','B1','Hoofdplaneet van de Republiek. De Blauwe Tachar is de grootste Ekanesh-tempel buiten Dzar.'],
+  ['Viridis','Aquila','C2','Militaire trainingsplaneet. Het Panopticon ligt diep in de korst, met een strand voor de militairen.'],
+  ['Noctua','Aquila','B1','De broodmand van de Republiek. Geruchten: thuisbasis van de Legio Canatus, de "Grijze Garde".'],
+  ['Alietum','Aquila','A2','Woestijn en grootste ruimtedok. Het oude vlaggenschip Ultima Ratio ligt er onaangeroerd.'],
+  ['Ferox II','Aquila','A2','Maan van de gasreus Ardea. Meer dan 80% van de inwoners werkt in de scheepsbouw.'],
+  ['Merula','Aquila','B2','Droog en koud, veel handel. Veel inwoners halen hun vliegbrevet voor het einde van de middelbare school.'],
+  ['Sturnus','Aquila','A1','Hier ontstond de terreurgroep Vulpes. Sturniaanse Legionairs zijn berucht serieus.'],
+  ['Alcyon','Aquila','B1','Onderzoeksplaneet voor communicatietechniek, met een uitzonderlijk sterk magnetisch veld.'],
+  ['Tigris','Aquila','E4','Nieuwe wereld van District Wit.'],
+  ['Ignis','Aquila','E4','Nieuwe wereld van District Wit. Nog formeel conflictzone.'],
+  ['Fastus','Aquila','E4','Nieuwe wereld van District Wit.'],
+  ['Ithaginis','Aquila','F4','Nieuwe wereld van District Wit: een handelsmix van facties die zich op Eos voorbereiden.'],
+  ['Cabatu','Dugo','C2','Terrestrisch, 15 °C. De aanleiding voor de Uitbreidingsoorlog in 20 NT.'],
+  ['Batongbayal','Dugo','D2','Karbonaat, -72 °C. Rijk aan metalen, met mijnen in een tunnelnetwerk.'],
+  ['Hideyoshi','Dugo','D2','Hoofdplaneet. De paleisstad Malangit is zo groot als een klein land.'],
+  ['Hiroto','Dugo','D2','Afgelegen, 23 °C. Bevoorradingspunt voor schepen naar het nieuwe gebied.'],
+  ['Kaito','Dugo','D1','87% oceaan, 11 °C. Onderzeese steden; hoofdstad Shimei is al 15 jaar in wederopbouw.'],
+  ['Katsuro','Dugo','D2','18 °C. Proefproject voor terraforming, nu vrijwel één natuurreservaat met veel universiteiten.'],
+  ['Shinobu','Dugo','E2','Industriële hoofdplaneet, 17 °C. De atmosfeer is roodbruin door vervuiling.'],
+  ['Tarou','Dugo','E1','Relatief klein, 15 °C. De genealogische archieven gaan terug tot voor de ramp op Tebras.'],
+  ['Noburu','Dugo','E4','Toendra, 11 °C. Veel verlaten industriesteden uit de burgeroorlog en huurlinggroepen.'],
+  ['Haruka','Dugo','E4','18 °C. Grote handel in experimentele wapens.'],
+  ['Minoru','Dugo','D2','IJsplaneet, -4 °C. Lichtgevend ijs, dus buiten draagt iedereen oogbescherming.'],
+  ['Dzar','Ekanesh','B3','Een van de grootste planeten van het bekende universum, 60% water. Eén vulkaan, Ker, waar nog mensen wonen.'],
+  ['Dodamu','Pendzal','A1','Eerste onafhankelijke planeet, in 23 NT. Een vakantieparadijs waar gebloemde shirtjes gewoon zijn.'],
+  ['Zvir','Pendzal','A3','Woestijn, voorheen Finibus. Andrey Serov verdween hier in 208 NT spoorloos.'],
+  ['Vtotoroj','Pendzal','E2','Training van de Viera-militia. Hier werd het eerste interplanetaire portaal gebouwd, naar Shinobu.'],
+  ['Cionma','Pendzal','E1','Geboorteplaats van de portaaltechniek. Een van de drie manen is privébezit van een onbekende eigenaar.'],
+  ['Ziamlia','Pendzal','C1','Anarchie, één stad over de hele planeet. Een huwelijk duurt gemiddeld drie dagen.'],
+  ['Zorki','Pendzal','C1','Het dichtst bij Tebras, midden in asteroïdenvelden. De bewoners zijn experts in persoonlijke schilden.'],
+  ['Vady','Pendzal','C3','Financiële motor van de Pendzal: casino\'s, beurzen en plastische chirurgie voor Sona-klanten.'],
+  ['Nadz','Pendzal','F4','Centrum van New Space. Het portaal in de hoofdstad is de enige route naar Eos.'],
+  ['Ruda','Pendzal','E4','Klein, maar met standaard zwaartekracht door de metaalrijke kern. De kolonie begon in een krater met zwavelstank.'],
+  ['Zyccio','Pendzal','F3','Slechte atmosfeer, mijnbouw. Een elektrische storm trekt om de paar maanden om de planeet.'],
+  ['Ghara','Sona','C2','De eerste en grootste Sona-planeet, woestijn. Water wordt geïmporteerd; hoofdstad Ahl-Ohm heeft duizenden fonteinen.'],
+  ['Andhera','Sona','C3','Zware industrie. Tot 86 NT een verboden militaire zone; alleen bereikbaar via Ahl-Shahin op Ghara.'],
+  ['Prakasa','Sona','C2','Paradijselijke toeristenplaneet, "de parel van de Sona". De Ekanesh stopten de houtkap.'],
+  ['Eos','Eos','F4','De nieuwste kolonie, alleen bereikbaar via het portaal op Nadz.']
+].map(([name, faction, cell, fact]) => ({ name, faction, cell, fact }));
+const SKY_LORE_SIZES = { Dzar: 1.5, Ghara: 1.4, 'Ferox II': 0.6, Ruda: 0.6, Tarou: 0.65, Kaito: 1.0 };
 const SKY_STAR_POINTS = '12,2 15,9 22,9.5 16.5,14 18.5,21.5 12,17.5 5.5,21.5 7.5,14 2,9.5 9,9';
 const SKY_KEY_STEP = 0.02;
+let skySelectedPlanet = '';
+let skyPickerOpen = false;
 
+function skyHash(text) {
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+  return hash;
+}
 function skyLoadPositions() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY_SKY + state.username) || '{}') || {}; } catch (err) { return {}; }
 }
 function skySavePositions(positions) {
   try { localStorage.setItem(STORAGE_KEY_SKY + state.username, JSON.stringify(positions)); } catch (err) {}
+}
+function skyUnlockedPlanets() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(STORAGE_KEY_PLANETS + state.username) || '[]') || []; } catch (err) {}
+  const known = new Set(SKY_PLANETS.map(p => p.name));
+  list = list.filter(name => known.has(name));
+  if (!list.includes(SKY_START_PLANET)) list.unshift(SKY_START_PLANET);
+  return list;
+}
+function skySaveUnlocked(list) {
+  try { localStorage.setItem(STORAGE_KEY_PLANETS + state.username, JSON.stringify(list)); } catch (err) {}
 }
 /** Ids of all intel: drops this login pushed, plus drips (kept in DR0PPy's fed list as "push:drip:<time>"). */
 function skyStarIds() {
@@ -3443,6 +3510,11 @@ function skyStarIds() {
   }
   return [...ids];
 }
+/** How many planets the player may still unlock with the stars earned so far. */
+function skyPlanetPicksAvailable() {
+  const earned = Math.floor(skyStarIds().length / SKY_STARS_PER_PLANET);
+  return Math.max(0, earned - (skyUnlockedPlanets().length - 1));
+}
 function skyUpdateCount() {
   const count = skyStarIds().length;
   const label = document.getElementById('sky-count');
@@ -3452,27 +3524,82 @@ function skyUpdateCount() {
 }
 /** A stable start position for a star, worked out from its id so it does not jump on every render. */
 function skyDefaultStarPosition(id) {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  const hash = skyHash(id);
   return { x: 0.04 + ((hash % 1000) / 1000) * 0.88, y: 0.04 + (((hash >>> 10) % 1000) / 1000) * 0.88 };
 }
-function skyMakeItem(key, position, label, innerHtml, extraClass) {
-  const item = document.createElement('div');
-  item.className = 'sky-item ' + (extraClass || '');
-  item.tabIndex = 0;
-  item.setAttribute('role', 'img');
-  item.setAttribute('aria-label', label + '. Drag or use the arrow keys to move.');
-  item.dataset.key = key;
-  item.innerHTML = innerHtml;
-  skyPlace(item, position);
-  skyEnableMoving(item);
-  return item;
+/** Fixed place of a planet as fractions of the field: the middle of its grid cell, or its own slot when
+    several planets share a cell (laid out in one or two columns, in lore order). */
+function skyPlanetPosition(planet) {
+  const column = SKY_GRID_COLUMNS.indexOf(planet.cell[0]);
+  const row = Number(planet.cell[1]) - 1;
+  const sharing = SKY_PLANETS.filter(p => p.cell === planet.cell);
+  const index = sharing.indexOf(planet);
+  const columnsInCell = sharing.length === 1 ? 1 : 2;
+  const rowsInCell = Math.ceil(sharing.length / columnsInCell);
+  const slotColumn = index % columnsInCell, slotRow = Math.floor(index / columnsInCell);
+  return {
+    x: (column + (slotColumn + 0.5) / columnsInCell) / SKY_GRID_COLUMNS.length,
+    y: (row + (slotRow + 0.5) / rowsInCell) / SKY_GRID_ROWS
+  };
+}
+/** Drawn size in pixels: the lore size where there is one, otherwise a decorative size from the name.
+    Planets that share a cell are kept smaller so they do not touch. */
+function skyPlanetDiameter(planet) {
+  const crowded = SKY_PLANETS.filter(p => p.cell === planet.cell).length > 2;
+  const factor = SKY_LORE_SIZES[planet.name] || (0.8 + (skyHash(planet.name) % 5) * 0.1);
+  return Math.round((crowded ? 20 : 26) * factor);
+}
+/** A planet as an SVG in its faction's hue: shaded sphere, a night-side shadow, and per-name extras
+    (bands, a ring, a small moon) so no two look the same. */
+function skyPlanetSvg(planet) {
+  const hash = skyHash(planet.name);
+  const hue = (SKY_FACTION_HUES[planet.faction] + (hash % 25) - 12 + 360) % 360;
+  const saturation = planet.faction === 'Eos' ? 15 : 55 + (hash % 20);
+  const light = `hsl(${hue} ${saturation}% 68%)`, mid = `hsl(${hue} ${saturation}% 46%)`, dark = `hsl(${hue} ${saturation}% 18%)`;
+  const id = 'pg' + hash;
+  const bands = hash % 3 === 0
+    ? `<g clip-path="url(#${id}c)" stroke="${dark}" stroke-opacity=".28" stroke-width="2.4" fill="none"><path d="M0 38 Q50 30 100 40"/><path d="M0 58 Q50 66 100 56"/></g>` : '';
+  const ring = hash % 5 === 0
+    ? `<ellipse cx="50" cy="52" rx="58" ry="14" fill="none" stroke="${light}" stroke-opacity=".75" stroke-width="4" transform="rotate(-18 50 52)"/>` : '';
+  const moon = hash % 6 === 1 ? `<circle cx="92" cy="14" r="7" fill="${light}" fill-opacity=".85"/>` : '';
+  return `<svg viewBox="-12 -12 124 124" aria-hidden="true" style="overflow:visible;pointer-events:none">
+    <defs><radialGradient id="${id}" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="${light}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${dark}"/></radialGradient>
+    <clipPath id="${id}c"><circle cx="50" cy="50" r="44"/></clipPath></defs>
+    <circle cx="50" cy="50" r="44" fill="url(#${id})"/>${bands}
+    <circle cx="50" cy="50" r="44" fill="none" stroke="${light}" stroke-opacity=".35" stroke-width="2"/>${ring}${moon}</svg>`;
 }
 function skyPlace(item, position) {
   const field = document.getElementById('sky-field');
   item.dataset.x = position.x; item.dataset.y = position.y;
   item.style.left = (position.x * Math.max(0, field.clientWidth - 44)) + 'px';
   item.style.top = (position.y * Math.max(0, field.clientHeight - 44)) + 'px';
+}
+function skyMakeStar(id, position) {
+  const item = document.createElement('div');
+  item.className = 'sky-item';
+  item.tabIndex = 0;
+  item.setAttribute('role', 'img');
+  item.setAttribute('aria-label', 'Star. Drag or use the arrow keys to move.');
+  item.dataset.key = 'star:' + id;
+  item.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" style="pointer-events:none"><polygon points="' + SKY_STAR_POINTS + '" fill="var(--sky-gold)"/></svg>';
+  skyPlace(item, position);
+  skyEnableMoving(item);
+  return item;
+}
+function skyMakePlanet(planet) {
+  const field = document.getElementById('sky-field');
+  const spot = skyPlanetPosition(planet);
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = 'sky-item sky-planet-item';
+  item.setAttribute('aria-label', 'Planet ' + planet.name + ', ' + planet.faction + '. Show details.');
+  item.dataset.planet = planet.name;
+  const size = skyPlanetDiameter(planet);
+  item.innerHTML = '<span style="display:block;width:' + size + 'px;height:' + size + 'px">' + skyPlanetSvg(planet) + '</span>';
+  item.style.left = (spot.x * field.clientWidth - 22) + 'px';
+  item.style.top = (spot.y * field.clientHeight - 22) + 'px';
+  item.onclick = () => { skySelectedPlanet = planet.name; skyRenderInfo(); };
+  return item;
 }
 function skyStorePosition(item) {
   const positions = skyLoadPositions();
@@ -3510,32 +3637,65 @@ function skyEnableMoving(item) {
     skyStorePosition(item);
   });
 }
+/** The card under the map: the tapped planet, and the planet picker when a new planet has been earned. */
+function skyRenderInfo() {
+  const unlocked = skyUnlockedPlanets();
+  const info = document.getElementById('sky-info');
+  const planet = SKY_PLANETS.find(p => p.name === skySelectedPlanet && unlocked.includes(p.name));
+  info.innerHTML = planet
+    ? '<strong>' + escapeHtml(planet.name) + '</strong> · ' + escapeHtml(planet.faction) + ' · ' + escapeHtml(planet.cell) + '<br>' + escapeHtml(planet.fact)
+    : 'Tap a planet to read about it.';
+  const picks = skyPlanetPicksAvailable();
+  const starsNeeded = SKY_STARS_PER_PLANET - (skyStarIds().length % SKY_STARS_PER_PLANET);
+  const locked = SKY_PLANETS.filter(p => !unlocked.includes(p.name));
+  const box = document.getElementById('sky-unlock');
+  if (!locked.length) { box.innerHTML = '<p class="sky-unlock-text">Every planet is unlocked.</p>'; return; }
+  if (picks < 1) {
+    box.innerHTML = '<p class="sky-unlock-text">' + starsNeeded + (starsNeeded === 1 ? ' more star' : ' more stars') + ' until you can unlock a planet.</p>';
+    return;
+  }
+  let html = '<button class="btn btn-secondary btn-sm" type="button" onclick="skyTogglePicker()" aria-expanded="' + skyPickerOpen + '">Unlock a planet (' + picks + ')</button>';
+  if (skyPickerOpen) {
+    html += '<div class="sky-picker">';
+    Object.keys(SKY_FACTION_COLOURS).forEach(faction => {
+      const names = locked.filter(p => p.faction === faction);
+      if (!names.length) return;
+      html += '<div class="sky-picker-group"><span class="sky-picker-faction">' + escapeHtml(faction) + '</span>'
+        + names.map(p => '<button type="button" class="stream-chip selectable" style="border-color:' + SKY_FACTION_COLOURS[faction] + '" onclick="skyUnlock(\'' + p.name.replace(/'/g, "\\'") + '\')">' + escapeHtml(p.name) + '</button>').join('') + '</div>';
+    });
+    html += '</div>';
+  }
+  box.innerHTML = html;
+}
+function skyTogglePicker() { skyPickerOpen = !skyPickerOpen; skyRenderInfo(); }
+function skyUnlock(name) {
+  if (skyPlanetPicksAvailable() < 1) return;
+  const unlocked = skyUnlockedPlanets();
+  if (unlocked.includes(name) || !SKY_PLANETS.some(p => p.name === name)) return;
+  unlocked.push(name);
+  skySaveUnlocked(unlocked);
+  skySelectedPlanet = name;
+  skyPickerOpen = false;
+  skyRender();
+}
 function skyRender() {
   const field = document.getElementById('sky-field');
   if (!field) return;
   const positions = skyLoadPositions();
+  const unlocked = skyUnlockedPlanets();
   field.innerHTML = '';
-  SKY_PLANETS.forEach(planet => {
-    const colour = SKY_FACTION_COLOURS[planet.faction] || '#9aa5ad';
-    const item = skyMakeItem('planet:' + planet.name, positions['planet:' + planet.name] || { x: planet.x, y: planet.y },
-      'Planet ' + planet.name + ', ' + planet.faction,
-      '<span class="sky-planet" style="pointer-events:none">' + escapeHtml(planet.name) + '</span>', 'sky-planet-item');
-    item.style.background = colour;
-    field.appendChild(item);
-  });
+  SKY_PLANETS.filter(p => unlocked.includes(p.name)).forEach(p => field.appendChild(skyMakePlanet(p)));
   const starIds = skyStarIds();
-  starIds.forEach(id => {
-    const key = 'star:' + id;
-    field.appendChild(skyMakeItem(key, positions[key] || skyDefaultStarPosition(id), 'Star',
-      '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" style="pointer-events:none"><polygon points="' + SKY_STAR_POINTS + '" fill="var(--sky-gold)"/></svg>'));
-  });
+  starIds.forEach(id => field.appendChild(skyMakeStar(id, positions['star:' + id] || skyDefaultStarPosition(id))));
   document.getElementById('sky-summary').textContent = starIds.length === 0
     ? 'No stars yet. Push a drop or drip something into the lake to earn one.'
     : starIds.length + (starIds.length === 1 ? ' star' : ' stars') + ', one for each piece of intel you sent.';
   document.getElementById('sky-legend').innerHTML = Object.keys(SKY_FACTION_COLOURS)
     .map(name => '<span><i style="background:' + SKY_FACTION_COLOURS[name] + '"></i>' + name + '</span>').join('');
+  skyRenderInfo();
   skyUpdateCount();
 }
+/** Puts the stars back where they started. Unlocked planets stay. */
 function skyReset() {
   skySavePositions({});
   skyRender();
