@@ -493,6 +493,20 @@
 
   /* ── Added: new-drop form ── */
   .back-btn { margin-bottom: 12px; padding-left: 0; }
+
+  /* Star counter in the header and the sky screen (stars and planets the player can move) */
+  #sky-btn { display: inline-flex; align-items: center; gap: 4px; color: var(--sky-gold); font-size: 0.85rem; }
+  #sky-btn svg { width: 16px; height: 16px; }
+  :root { --sky-gold: #f2c14e; }
+  [data-theme="light"] { --sky-gold: #9a6b00; }
+  .sky-field { position: relative; height: 60vh; min-height: 320px; background: #0a131b; border: 1px solid var(--border); border-radius: 8px; touch-action: none; overflow: hidden; }
+  .sky-item { position: absolute; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: grab; border-radius: 50%; touch-action: none; user-select: none; }
+  .sky-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sky-item.dragging { cursor: grabbing; z-index: 5; }
+  .sky-planet { color: #0a131b; font-size: 0.65rem; font-weight: 600; text-align: center; line-height: 1; }
+  .sky-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; font-size: 0.75rem; color: var(--text-muted); }
+  .sky-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+
   .form-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   .form-head .bracket-label { flex: 1; margin-bottom: 0; }
   .form-hint { font-size: 0.78rem; line-height: 1.5; color: var(--text-muted); margin-bottom: var(--gap); }
@@ -663,6 +677,7 @@
     <div id="topbar-title">Drops</div>
     <div id="topbar-right">
       <span id="topbar-user"></span>
+      <button class="icon-btn" id="sky-btn" onclick="navigateTo('sky')" aria-label="Your sky: 0 stars" title="Your sky"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 15,9 22,9.5 16.5,14 18.5,21.5 12,17.5 5.5,21.5 7.5,14 2,9.5 9,9" fill="currentColor"/></svg><span id="sky-count">0</span></button>
       <button class="icon-btn" id="refresh-btn" onclick="refreshCurrentScreen()" aria-label="Refresh" title="Refresh">⟳</button>
       <button class="icon-btn" id="display-btn" aria-label="Settings" aria-expanded="false" aria-controls="display-menu" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
@@ -908,6 +923,16 @@
 
       <div class="section-heading">DR0PPy's log</div>
       <div class="droppy-log" id="droppy-log"></div>
+    </section>
+
+    <!-- ══════════════════════════ SCREEN: SKY (stars and planets) ══════════════════════════ -->
+    <section id="screen-sky" class="screen" aria-labelledby="sky-heading">
+      <button class="btn btn-ghost btn-sm back-btn" type="button" onclick="goBack('sky')">&#8592; Back</button>
+      <div class="bracket-label"><span class="b">[</span> <span id="sky-heading">YOUR SKY</span> <span class="b">]</span></div>
+      <p id="sky-summary" style="font-size:0.85rem;color:var(--text-muted);margin:0 0 8px"></p>
+      <div class="sky-field" id="sky-field" aria-label="Your sky. Drag stars and planets, or focus one and use the arrow keys."></div>
+      <div class="sky-legend" id="sky-legend"></div>
+      <button class="btn btn-ghost btn-sm" type="button" style="margin-top:8px" onclick="skyReset()">Reset positions</button>
     </section>
 
     <!-- ══════════════════════════ SCREEN: OFFGAME / DEVNOTES (hidden) ══════════════════════════ -->
@@ -1210,6 +1235,7 @@ function enterApp(username) {
   restoreDraft();
   updateQueueBadge();
   loadIcMapping();
+  skyUpdateCount();
   navigateTo('home');
   flushPushQueue();
   askForPrivateDropConsentIfNeeded();
@@ -1318,6 +1344,7 @@ function navigateTo(name, isGoingBack) {
   if (name === 'dive') { renderDiveStreamFilters(); if (!diveResults.length || Date.now() - diveLoadedAt > 30000) performDive(); }
   if (name === 'lake') { renderLakeList(); }
   if (name === 'droppy') droppyOpen(); else droppyClose();
+  if (name === 'sky') skyRender();
   updateDraftDot();
 }
 
@@ -2930,11 +2957,20 @@ function droppyAwakeHoursBetween(fromMs, toMs) {
   return awakeMs / 3600000;
 }
 
+/** Mood follows the body: it cannot stay high while energy or food is low (a ceiling of 20 + 0.8 x the lower of the two).
+    Rest and food raise the ceiling again, but mood itself only comes back through pats, play and drops. */
+function droppyMoodCeiling() {
+  return 20 + 0.8 * Math.min(droppy.stats.food, droppy.stats.energy);
+}
+function droppyApplyMoodCeiling() {
+  droppy.stats.mood = Math.min(droppy.stats.mood, droppyMoodCeiling());
+}
 function droppyDecay() {
   if (!droppy) return;
   const now = Date.now();
   const hours = droppyAwakeHoursBetween(droppy.lastChecked, now);
   if (hours > 0) Object.keys(DROPPY_DECAY_PER_HOUR).forEach(k => { droppy.stats[k] = clampPercent(droppy.stats[k] - DROPPY_DECAY_PER_HOUR[k] * hours); });
+  droppyApplyMoodCeiling();
   droppy.lastChecked = now;
   droppyPersist();
 }
@@ -3237,6 +3273,7 @@ function droppyAction(kind) {
     return;
   }
   Object.keys(fx).forEach(k => { droppy.stats[k] = clampPercent(droppy.stats[k] + fx[k]); });
+  droppyApplyMoodCeiling();
   droppySay(droppyPick(kind), false);
   droppyRestartIdle();
 }
@@ -3250,15 +3287,17 @@ function droppyFeed(kind, noteId) {
   droppyDecay();
   const fx = DROPPY_FEED[kind];
   Object.keys(fx).forEach(k => { droppy.stats[k] = clampPercent(droppy.stats[k] + fx[k]); });
+  droppyApplyMoodCeiling();
   const line = droppyPick(kind === 'push' ? 'push' : 'feed');
   droppy.quote = line.text;
   droppyLog(line.text);
   droppyPersist();
+  skyUpdateCount();
   if (document.getElementById('screen-droppy').classList.contains('active')) { droppyRender(); droppySetEmote(line.emoticon); droppyReact(line.kind, line.emoticon); }
 }
 
 /* ── Back arrow: screens with a Back button return to the screen they were opened from ── */
-const returnScreens = { droppy: 'home', new: 'home' };
+const returnScreens = { droppy: 'home', new: 'home', sky: 'home' };
 function rememberReturnScreen(target) {
   if (!(target in returnScreens)) return;
   const current = document.querySelector('.screen.active');
@@ -3368,6 +3407,138 @@ async function droppySendDump() {
   } catch (err) {
     showStatus('droppy-dump-status', 'error', 'No signal. Your text is still in the field, try again later.');
   } finally { btn.disabled = false; hideProgress('droppy-dump-status'); }
+}
+
+/* ================================================================
+   SKY: one gold star per piece of intel (a pushed drop or a drip), plus planets.
+   Stars and planets can be dragged; positions are kept per login on this device
+   (fractions of the field, so they survive other screen sizes).
+   ================================================================ */
+const STORAGE_KEY_SKY = 'drops_sky_v1_';
+const SKY_FACTION_COLOURS = { Aquila: '#5aa9e6', Dugo: '#e5605a', Ekanesh: '#5cc08a', Pendzal: '#f0a04b', Sona: '#e58ab8', Eos: '#9aa5ad' };
+/* Placeholder planets: replace with the real list (name + faction, optional start position as fractions of the field). */
+const SKY_PLANETS = [
+  { name: 'Planet A', faction: 'Aquila',  x: 0.15, y: 0.22 },
+  { name: 'Planet B', faction: 'Dugo',    x: 0.70, y: 0.18 },
+  { name: 'Planet C', faction: 'Ekanesh', x: 0.42, y: 0.58 },
+  { name: 'Planet D', faction: 'Pendzal', x: 0.78, y: 0.68 },
+  { name: 'Planet E', faction: 'Sona',    x: 0.14, y: 0.76 },
+  { name: 'Eos',      faction: 'Eos',     x: 0.52, y: 0.10 }
+];
+const SKY_STAR_POINTS = '12,2 15,9 22,9.5 16.5,14 18.5,21.5 12,17.5 5.5,21.5 7.5,14 2,9.5 9,9';
+const SKY_KEY_STEP = 0.02;
+
+function skyLoadPositions() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY_SKY + state.username) || '{}') || {}; } catch (err) { return {}; }
+}
+function skySavePositions(positions) {
+  try { localStorage.setItem(STORAGE_KEY_SKY + state.username, JSON.stringify(positions)); } catch (err) {}
+}
+/** Ids of all intel: drops this login pushed, plus drips (kept in DR0PPy's fed list as "push:drip:<time>"). */
+function skyStarIds() {
+  const ids = new Set();
+  state.notes.filter(n => n.pushed).forEach(n => ids.add(String(n.id)));
+  if (droppy && Array.isArray(droppy.fedIds)) {
+    droppy.fedIds.filter(t => t.startsWith('push:drip:')).forEach(t => ids.add(t.slice('push:'.length)));
+  }
+  return [...ids];
+}
+function skyUpdateCount() {
+  const count = skyStarIds().length;
+  const label = document.getElementById('sky-count');
+  if (!label) return;
+  label.textContent = count;
+  document.getElementById('sky-btn').setAttribute('aria-label', 'Your sky: ' + count + (count === 1 ? ' star' : ' stars'));
+}
+/** A stable start position for a star, worked out from its id so it does not jump on every render. */
+function skyDefaultStarPosition(id) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return { x: 0.04 + ((hash % 1000) / 1000) * 0.88, y: 0.04 + (((hash >>> 10) % 1000) / 1000) * 0.88 };
+}
+function skyMakeItem(key, position, label, innerHtml, extraClass) {
+  const item = document.createElement('div');
+  item.className = 'sky-item ' + (extraClass || '');
+  item.tabIndex = 0;
+  item.setAttribute('role', 'img');
+  item.setAttribute('aria-label', label + '. Drag or use the arrow keys to move.');
+  item.dataset.key = key;
+  item.innerHTML = innerHtml;
+  skyPlace(item, position);
+  skyEnableMoving(item);
+  return item;
+}
+function skyPlace(item, position) {
+  const field = document.getElementById('sky-field');
+  item.dataset.x = position.x; item.dataset.y = position.y;
+  item.style.left = (position.x * Math.max(0, field.clientWidth - 44)) + 'px';
+  item.style.top = (position.y * Math.max(0, field.clientHeight - 44)) + 'px';
+}
+function skyStorePosition(item) {
+  const positions = skyLoadPositions();
+  positions[item.dataset.key] = { x: Number(item.dataset.x), y: Number(item.dataset.y) };
+  skySavePositions(positions);
+}
+function skyEnableMoving(item) {
+  const field = document.getElementById('sky-field');
+  let dragging = false, startX = 0, startY = 0, originX = 0, originY = 0;
+  item.addEventListener('pointerdown', e => {
+    dragging = true; startX = e.clientX; startY = e.clientY;
+    originX = Number(item.dataset.x); originY = Number(item.dataset.y);
+    item.classList.add('dragging');
+    item.setPointerCapture(e.pointerId);
+  });
+  item.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const roomX = Math.max(1, field.clientWidth - 44), roomY = Math.max(1, field.clientHeight - 44);
+    skyPlace(item, {
+      x: Math.min(1, Math.max(0, originX + (e.clientX - startX) / roomX)),
+      y: Math.min(1, Math.max(0, originY + (e.clientY - startY) / roomY))
+    });
+  });
+  const stop = () => { if (!dragging) return; dragging = false; item.classList.remove('dragging'); skyStorePosition(item); };
+  item.addEventListener('pointerup', stop);
+  item.addEventListener('pointercancel', stop);
+  item.addEventListener('keydown', e => {
+    const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    skyPlace(item, {
+      x: Math.min(1, Math.max(0, Number(item.dataset.x) + move[0] * SKY_KEY_STEP)),
+      y: Math.min(1, Math.max(0, Number(item.dataset.y) + move[1] * SKY_KEY_STEP))
+    });
+    skyStorePosition(item);
+  });
+}
+function skyRender() {
+  const field = document.getElementById('sky-field');
+  if (!field) return;
+  const positions = skyLoadPositions();
+  field.innerHTML = '';
+  SKY_PLANETS.forEach(planet => {
+    const colour = SKY_FACTION_COLOURS[planet.faction] || '#9aa5ad';
+    const item = skyMakeItem('planet:' + planet.name, positions['planet:' + planet.name] || { x: planet.x, y: planet.y },
+      'Planet ' + planet.name + ', ' + planet.faction,
+      '<span class="sky-planet" style="pointer-events:none">' + escapeHtml(planet.name) + '</span>', 'sky-planet-item');
+    item.style.background = colour;
+    field.appendChild(item);
+  });
+  const starIds = skyStarIds();
+  starIds.forEach(id => {
+    const key = 'star:' + id;
+    field.appendChild(skyMakeItem(key, positions[key] || skyDefaultStarPosition(id), 'Star',
+      '<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" style="pointer-events:none"><polygon points="' + SKY_STAR_POINTS + '" fill="var(--sky-gold)"/></svg>'));
+  });
+  document.getElementById('sky-summary').textContent = starIds.length === 0
+    ? 'No stars yet. Push a drop or drip something into the lake to earn one.'
+    : starIds.length + (starIds.length === 1 ? ' star' : ' stars') + ', one for each piece of intel you sent.';
+  document.getElementById('sky-legend').innerHTML = Object.keys(SKY_FACTION_COLOURS)
+    .map(name => '<span><i style="background:' + SKY_FACTION_COLOURS[name] + '"></i>' + name + '</span>').join('');
+  skyUpdateCount();
+}
+function skyReset() {
+  skySavePositions({});
+  skyRender();
 }
 
 /* ── Idle life while the tab is open ── */
