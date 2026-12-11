@@ -182,3 +182,4 @@ With the blurbs gone, the tapped-planet card (`#sky-info`) is a compact centred 
 - **Dashboard (`drops-status.html`):** one tap on a row opens a modal with the full message (`messageAttributes`, `openMessage`; Escape or backdrop closes): the last-hour list, the All drops tab, the stream-tile drop list (the message modal sits above that one), the broadcasts, and the ticker (touching the ticker pauses it). `rippleFeed` in `Code.gs` now also returns `id`, `title`, `content` and `allStreams` (public data, same as Dive) so ticker items can open in full; the Code.gs deploy action handles that.
 - Checked in headless Chromium with mocked data (open, back, show more, uplink, dashboard modal, Escape, ticker); not on a phone or against the live Sheet. `sw.js` cache `drops-shell-v57`.
 - The reader shows only the in-game date, no real (offgame) date (Rose, 11-12-2026).
+- The reader's date line is just the IC date and time, without a label (Rose, 11-12-2026).

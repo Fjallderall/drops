@@ -1564,7 +1564,7 @@ function openReader(key) {
   if (from !== 'read') readerReturnScreen = from;
   const ic = message.icdatetime || (message.datetime ? computeIcClient(message.datetime) : '');
   const meta = [];
-  if (ic) meta.push('In-game ' + formatIcDateAndTime(ic));
+  if (ic) meta.push(formatIcDateAndTime(ic));
   if (message.author) meta.push('by ' + escapeHtml(message.author));
   document.getElementById('read-meta').innerHTML = meta.join(' · ');
   document.getElementById('read-title').textContent = message.title || '';
