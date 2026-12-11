@@ -3443,48 +3443,48 @@ const SKY_FACTION_HUES = { Aquila: 210, Dugo: 4, Ekanesh: 145, Pendzal: 30, Sona
 const SKY_FACTION_COLOURS = { Aquila: '#5aa9e6', Dugo: '#e5605a', Ekanesh: '#5cc08a', Pendzal: '#f0a04b', Sona: '#e58ab8', Eos: '#9aa5ad' };
 const SKY_GRID_COLUMNS = 'ABCDEF';
 const SKY_GRID_ROWS = 4;
-/* Planets from the lore file: [name, faction, grid cell, fact]. Size is only in the lore for the ones in
+/* Planets from the lore file: [name, faction, grid cell]. Size is only in the lore for the ones in
    SKY_LORE_SIZES; every other planet gets a decorative size worked out from its name. */
 const SKY_PLANETS = [
-  ['Accipiter','Aquila','B1','Hoofdplaneet van de Aquila. De Blauwe Tachar is de grootste Ekanesh-tempel buiten Dzar.'],
-  ['Viridis','Aquila','C2','Militaire trainingsplaneet. Het Panopticon ligt diep in de korst, met een strand voor de militairen.'],
-  ['Noctua','Aquila','B1','De broodmand van de Aquila. Geruchten: thuisbasis van de Legio Canatus, de "Grijze Garde".'],
-  ['Alietum','Aquila','A2','Woestijn en grootste ruimtedok. Het oude vlaggenschip Ultima Ratio ligt er onaangeroerd.'],
-  ['Ferox II','Aquila','A2','Maan van de gasreus Ardea. Meer dan 80% van de inwoners werkt in de scheepsbouw.'],
-  ['Merula','Aquila','B2','Droog en koud, veel handel. Veel inwoners halen hun vliegbrevet voor het einde van de middelbare school.'],
-  ['Sturnus','Aquila','A1','Hier ontstond de terreurgroep Vulpes. Sturniaanse Legionairs zijn berucht serieus.'],
-  ['Alcyon','Aquila','B1','Onderzoeksplaneet voor communicatietechniek, met een uitzonderlijk sterk magnetisch veld.'],
-  ['Tigris','Aquila','E4','Nieuwe wereld van District Wit.'],
-  ['Ignis','Aquila','E4','Nieuwe wereld van District Wit. Nog formeel conflictzone.'],
-  ['Fastus','Aquila','E4','Nieuwe wereld van District Wit.'],
-  ['Ithaginis','Aquila','F4','Nieuwe wereld van District Wit: een handelsmix van facties die zich op Eos voorbereiden.'],
-  ['Cabatu','Dugo','C2','Terrestrisch, 15 °C. De aanleiding voor de Uitbreidingsoorlog in 20 NT.'],
-  ['Batongbayal','Dugo','D2','Karbonaat, -72 °C. Rijk aan metalen, met mijnen in een tunnelnetwerk.'],
-  ['Hideyoshi','Dugo','D2','Hoofdplaneet. De paleisstad Malangit is zo groot als een klein land.'],
-  ['Hiroto','Dugo','D2','Afgelegen, 23 °C. Bevoorradingspunt voor schepen naar het nieuwe gebied.'],
-  ['Kaito','Dugo','D1','87% oceaan, 11 °C. Onderzeese steden; hoofdstad Shimei is al 15 jaar in wederopbouw.'],
-  ['Katsuro','Dugo','D2','18 °C. Proefproject voor terraforming, nu vrijwel één natuurreservaat met veel universiteiten.'],
-  ['Shinobu','Dugo','E2','Industriële hoofdplaneet, 17 °C. De atmosfeer is roodbruin door vervuiling.'],
-  ['Tarou','Dugo','E1','Relatief klein, 15 °C. De genealogische archieven gaan terug tot voor de ramp op Tebras.'],
-  ['Noburu','Dugo','E4','Toendra, 11 °C. Veel verlaten industriesteden uit de burgeroorlog en huurlinggroepen.'],
-  ['Haruka','Dugo','E4','18 °C. Grote handel in experimentele wapens.'],
-  ['Minoru','Dugo','D2','IJsplaneet, -4 °C. Lichtgevend ijs, dus buiten draagt iedereen oogbescherming.'],
-  ['Dzar','Ekanesh','B3','Een van de grootste planeten van het bekende universum, 60% water. Eén vulkaan, Ker, waar nog mensen wonen.'],
-  ['Dodamu','Pendzal','A1','Eerste onafhankelijke planeet, in 23 NT. Een vakantieparadijs waar gebloemde shirtjes gewoon zijn.'],
-  ['Zvir','Pendzal','A3','Woestijn, voorheen Finibus. Andrey Serov verdween hier in 208 NT spoorloos.'],
-  ['Vtotoroj','Pendzal','E2','Training van de Viera-militia. Hier werd het eerste interplanetaire portaal gebouwd, naar Shinobu.'],
-  ['Cionma','Pendzal','E1','Geboorteplaats van de portaaltechniek. Een van de drie manen is privébezit van een onbekende eigenaar.'],
-  ['Ziamlia','Pendzal','C1','Anarchie, één stad over de hele planeet. Een huwelijk duurt gemiddeld drie dagen.'],
-  ['Zorki','Pendzal','C1','Het dichtst bij Tebras, midden in asteroïdenvelden. De bewoners zijn experts in persoonlijke schilden.'],
-  ['Vady','Pendzal','C3','Financiële motor van de Pendzal: casino\'s, beurzen en plastische chirurgie voor Sona-klanten.'],
-  ['Nadz','Pendzal','F4','Centrum van New Space. Het portaal in de hoofdstad is de enige route naar Eos.'],
-  ['Ruda','Pendzal','E4','Klein, maar met standaard zwaartekracht door de metaalrijke kern. De kolonie begon in een krater met zwavelstank.'],
-  ['Zyccio','Pendzal','F3','Slechte atmosfeer, mijnbouw. Een elektrische storm trekt om de paar maanden om de planeet.'],
-  ['Ghara','Sona','C2','De eerste en grootste Sona-planeet, woestijn. Water wordt geïmporteerd; hoofdstad Ahl-Ohm heeft duizenden fonteinen.'],
-  ['Andhera','Sona','C3','Zware industrie. Tot 86 NT een verboden militaire zone; alleen bereikbaar via Ahl-Shahin op Ghara.'],
-  ['Prakasa','Sona','C2','Paradijselijke toeristenplaneet, "de parel van de Sona". De Ekanesh stopten de houtkap.'],
-  ['Eos','Eos','F4','De nieuwste kolonie, alleen bereikbaar via het portaal op Nadz.']
-].map(([name, faction, cell, fact]) => ({ name, faction, cell, fact }));
+  ['Accipiter','Aquila','B1'],
+  ['Viridis','Aquila','C2'],
+  ['Noctua','Aquila','B1'],
+  ['Alietum','Aquila','A2'],
+  ['Ferox II','Aquila','A2'],
+  ['Merula','Aquila','B2'],
+  ['Sturnus','Aquila','A1'],
+  ['Alcyon','Aquila','B1'],
+  ['Tigris','Aquila','E4'],
+  ['Ignis','Aquila','E4'],
+  ['Fastus','Aquila','E4'],
+  ['Ithaginis','Aquila','F4'],
+  ['Cabatu','Dugo','C2'],
+  ['Batongbayal','Dugo','D2'],
+  ['Hideyoshi','Dugo','D2'],
+  ['Hiroto','Dugo','D2'],
+  ['Kaito','Dugo','D1'],
+  ['Katsuro','Dugo','D2'],
+  ['Shinobu','Dugo','E2'],
+  ['Tarou','Dugo','E1'],
+  ['Noburu','Dugo','E4'],
+  ['Haruka','Dugo','E4'],
+  ['Minoru','Dugo','D2'],
+  ['Dzar','Ekanesh','B3'],
+  ['Dodamu','Pendzal','A1'],
+  ['Zvir','Pendzal','A3'],
+  ['Vtotoroj','Pendzal','E2'],
+  ['Cionma','Pendzal','E1'],
+  ['Ziamlia','Pendzal','C1'],
+  ['Zorki','Pendzal','C1'],
+  ['Vady','Pendzal','C3'],
+  ['Nadz','Pendzal','F4'],
+  ['Ruda','Pendzal','E4'],
+  ['Zyccio','Pendzal','F3'],
+  ['Ghara','Sona','C2'],
+  ['Andhera','Sona','C3'],
+  ['Prakasa','Sona','C2'],
+  ['Eos','Eos','F4']
+].map(([name, faction, cell]) => ({ name, faction, cell }));
 const SKY_LORE_SIZES = { Dzar: 1.5, Ghara: 1.4, 'Ferox II': 0.6, Ruda: 0.6, Tarou: 0.65, Kaito: 1.0 };
 const SKY_STAR_POINTS = '12,2 15,9 22,9.5 16.5,14 18.5,21.5 12,17.5 5.5,21.5 7.5,14 2,9.5 9,9';
 const SKY_KEY_STEP = 0.02;
@@ -3730,7 +3730,7 @@ function skyRenderInfo() {
   if (planet) {
     info.style.borderColor = SKY_FACTION_COLOURS[planet.faction];
     info.innerHTML = '<span class="sky-card-art">' + skyPlanetSvg(planet) + '</span>'
-      + '<span class="sky-card-text"><strong>' + escapeHtml(planet.name) + '</strong> <span class="sky-card-faction" style="color:' + SKY_FACTION_COLOURS[planet.faction] + '">' + escapeHtml(planet.faction) + (planet.name === SKY_START_PLANET ? '' : ' · ' + escapeHtml(planet.cell)) + '</span><br>' + escapeHtml(planet.fact) + '</span>'
+      + '<span class="sky-card-text"><strong>' + escapeHtml(planet.name) + '</strong> <span class="sky-card-faction" style="color:' + SKY_FACTION_COLOURS[planet.faction] + '">' + (planet.name === planet.faction ? 'Neutral' : escapeHtml(planet.faction) + ' · ' + escapeHtml(planet.cell)) + '</span></span>'
       + '<button type="button" class="sky-info-close" aria-label="Close planet details" onclick="skyCloseInfo()">&#10005;</button>';
   }
   const picks = skyPlanetPicksAvailable();
@@ -3752,7 +3752,7 @@ function skyRenderInfo() {
         const chosen = p.name === skyPickerChoice;
         html += '<button type="button" class="sky-card' + (chosen ? ' chosen' : '') + '" aria-pressed="' + chosen + '" data-planet="' + escapeHtml(p.name) + '" style="border-color:' + (chosen ? SKY_FACTION_COLOURS[faction] : 'var(--border)') + '">'
           + '<span class="sky-card-art">' + skyPlanetSvg(p) + '</span>'
-          + '<span class="sky-card-text"><strong>' + escapeHtml(p.name) + '</strong> <span class="sky-card-faction" style="color:' + SKY_FACTION_COLOURS[faction] + '">' + escapeHtml(p.faction) + '</span><br>' + escapeHtml(p.fact) + '</span></button>';
+          + '<span class="sky-card-text"><strong>' + escapeHtml(p.name) + '</strong> <span class="sky-card-faction" style="color:' + SKY_FACTION_COLOURS[faction] + '">' + escapeHtml(p.faction) + '</span></span></button>';
       });
     });
     html += '</div><button class="btn btn-primary" type="button" style="margin-top:8px;width:100%" onclick="skyConfirmUnlock()"' + (skyPickerChoice ? '' : ' disabled') + '>'
@@ -3786,7 +3786,7 @@ function skyRender() {
   skyDrawLines();
   document.getElementById('sky-summary').textContent = starIds.length === 0
     ? 'No stars yet. Push a drop or drip something into the lake to earn one.'
-    : 'Tap a planet to read about it. ' + starIds.length + (starIds.length === 1 ? ' star' : ' stars') + ', one for each piece of intel you sent.';
+    : 'Tap a planet to see which one it is. ' + starIds.length + (starIds.length === 1 ? ' star' : ' stars') + ', one for each piece of intel you sent.';
   document.getElementById('sky-legend').innerHTML = Object.keys(SKY_FACTION_COLOURS)
     .map(name => '<span><i style="background:' + SKY_FACTION_COLOURS[name] + '"></i>' + name + '</span>').join('');
   skyRenderInfo();
