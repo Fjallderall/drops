@@ -495,7 +495,7 @@
   .back-btn { margin-bottom: 12px; padding-left: 0; }
 
   /* Star counter in the header and the sky screen (stars and planets the player can move) */
-  #sky-btn { display: inline-flex; align-items: center; gap: 4px; color: var(--sky-gold); font-size: 0.85rem; }
+  #sky-btn { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 44px; color: var(--sky-gold); font-size: 0.85rem; }
   #sky-btn svg { width: 16px; height: 16px; }
   :root { --sky-gold: #f2c14e; }
   [data-theme="light"] { --sky-gold: #9a6b00; }
@@ -505,7 +505,10 @@
   .sky-item.dragging { cursor: grabbing; z-index: 5; }
   .sky-planet-item { background: transparent; border: 0; padding: 0; cursor: pointer; z-index: 1; }
   .sky-item:not(.sky-planet-item) { z-index: 2; }
-  .sky-info { margin-top: 8px; font-size: 0.85rem; min-height: 3.2em; }
+  .sky-field-wrap { position: relative; }
+  .sky-info { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; display: flex; gap: 12px; align-items: center; padding: 8px 10px; background: var(--surface); border: 2px solid var(--border); border-radius: 8px; font-size: 0.8rem; }
+  .sky-info[hidden] { display: none; }
+  .sky-info-close { flex: 0 0 44px; height: 44px; background: transparent; border: 0; color: var(--text-muted); font-size: 1.1rem; cursor: pointer; }
   .sky-unlock-text { font-size: 0.8rem; color: var(--text-muted); margin: 8px 0 0; }
   .sky-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 8px; max-height: 55vh; overflow-y: auto; border: 1px solid var(--border-strong, var(--border)); border-radius: 8px; background: var(--surface, transparent); }
   .sky-card { flex-shrink: 0; display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 64px; padding: 8px; background: transparent; color: var(--text); border: 2px solid var(--border); border-radius: 8px; cursor: pointer; font: inherit; font-size: 0.8rem; }
@@ -686,7 +689,7 @@
     <div id="topbar-title">Drops</div>
     <div id="topbar-right">
       <span id="topbar-user"></span>
-      <button class="icon-btn" id="sky-btn" onclick="navigateTo('sky')" aria-label="Your sky: 0 stars" title="Your sky"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 15,9 22,9.5 16.5,14 18.5,21.5 12,17.5 5.5,21.5 7.5,14 2,9.5 9,9" fill="currentColor"/></svg><span id="sky-count">0</span></button>
+      <button class="icon-btn" id="sky-btn" onclick="navigateTo('sky')" aria-label="Your sky: 0 stars" title="Your sky"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 15,9 22,9.5 16.5,14 18.5,21.5 12,17.5 5.5,21.5 7.5,14 2,9.5 9,9" fill="currentColor"/></svg><span id="sky-count" hidden>0</span></button>
       <button class="icon-btn" id="refresh-btn" onclick="refreshCurrentScreen()" aria-label="Refresh" title="Refresh">⟳</button>
       <button class="icon-btn" id="display-btn" aria-label="Settings" aria-expanded="false" aria-controls="display-menu" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </div>
@@ -939,9 +942,11 @@
       <button class="btn btn-ghost btn-sm back-btn" type="button" onclick="goBack('sky')">&#8592; Back</button>
       <div class="bracket-label"><span class="b">[</span> <span id="sky-heading">YOUR SKY</span> <span class="b">]</span></div>
       <p id="sky-summary" style="font-size:0.85rem;color:var(--text-muted);margin:0 0 8px"></p>
-      <div class="sky-field" id="sky-field" aria-label="Your sky. Drag stars and planets, or focus one and use the arrow keys."></div>
+      <div class="sky-field-wrap">
+        <div class="sky-field" id="sky-field" aria-label="Your sky. Drag stars, or focus one and use the arrow keys."></div>
+        <div class="sky-info" id="sky-info" aria-live="polite" hidden></div>
+      </div>
       <div class="sky-legend" id="sky-legend"></div>
-      <div class="sky-info" id="sky-info" aria-live="polite"></div>
       <div id="sky-unlock"></div>
       <button class="btn btn-ghost btn-sm" type="button" style="margin-top:8px" onclick="skyReset()">Reset stars</button>
     </section>
@@ -3553,15 +3558,29 @@ function skyUpdateCount() {
 }
 /** A stable start position for a star, worked out from its id so it does not jump on every render. */
 function skyDefaultStarPosition(id) {
-  const hash = skyHash(id);
+  // Similar ids (extra-drip:1, extra-drip:2 ...) must not land on top of each other, so mix the bits first.
+  let hash = skyHash(id);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b); hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b); hash = (hash ^ (hash >>> 16)) >>> 0;
   return { x: 0.04 + ((hash % 1000) / 1000) * 0.88, y: 0.04 + (((hash >>> 10) % 1000) / 1000) * 0.88 };
+}
+/** Eos starts in the middle of the map and drifts towards the bottom left as the player unlocks more planets,
+    reaching the corner when every planet is unlocked. */
+const SKY_EOS_START = { x: 0.5, y: 0.5 };
+const SKY_EOS_END = { x: 0.1, y: 0.9 };
+function skyEosPosition() {
+  const progress = Math.min(1, (skyUnlockedPlanets().length - 1) / (SKY_PLANETS.length - 1));
+  return {
+    x: SKY_EOS_START.x + (SKY_EOS_END.x - SKY_EOS_START.x) * progress,
+    y: SKY_EOS_START.y + (SKY_EOS_END.y - SKY_EOS_START.y) * progress
+  };
 }
 /** Fixed place of a planet as fractions of the field: the middle of its grid cell, or its own slot when
     several planets share a cell (laid out in one or two columns, in lore order). */
 function skyPlanetPosition(planet) {
+  if (planet.name === SKY_START_PLANET) return skyEosPosition();
   const column = SKY_GRID_COLUMNS.indexOf(planet.cell[0]);
   const row = Number(planet.cell[1]) - 1;
-  const sharing = SKY_PLANETS.filter(p => p.cell === planet.cell);
+  const sharing = SKY_PLANETS.filter(p => p.cell === planet.cell && p.name !== SKY_START_PLANET);
   const index = sharing.indexOf(planet);
   const columnsInCell = sharing.length === 1 ? 1 : 2;
   const rowsInCell = Math.ceil(sharing.length / columnsInCell);
@@ -3574,7 +3593,7 @@ function skyPlanetPosition(planet) {
 /** Drawn size in pixels: the lore size where there is one, otherwise a decorative size from the name.
     Planets that share a cell are kept smaller so they do not touch. */
 function skyPlanetDiameter(planet) {
-  const crowded = SKY_PLANETS.filter(p => p.cell === planet.cell).length > 2;
+  const crowded = SKY_PLANETS.filter(p => p.cell === planet.cell && p.name !== SKY_START_PLANET).length > 2;
   const factor = SKY_LORE_SIZES[planet.name] || (0.8 + (skyHash(planet.name) % 5) * 0.1);
   return Math.round((crowded ? 20 : 26) * factor);
 }
@@ -3671,9 +3690,13 @@ function skyRenderInfo() {
   const unlocked = skyUnlockedPlanets();
   const info = document.getElementById('sky-info');
   const planet = SKY_PLANETS.find(p => p.name === skySelectedPlanet && unlocked.includes(p.name));
-  info.innerHTML = planet
-    ? '<strong>' + escapeHtml(planet.name) + '</strong> · ' + escapeHtml(planet.faction) + ' · ' + escapeHtml(planet.cell) + '<br>' + escapeHtml(planet.fact)
-    : 'Tap a planet to read about it.';
+  info.hidden = !planet;
+  if (planet) {
+    info.style.borderColor = SKY_FACTION_COLOURS[planet.faction];
+    info.innerHTML = '<span class="sky-card-art">' + skyPlanetSvg(planet) + '</span>'
+      + '<span class="sky-card-text"><strong>' + escapeHtml(planet.name) + '</strong> <span class="sky-card-faction" style="color:' + SKY_FACTION_COLOURS[planet.faction] + '">' + escapeHtml(planet.faction) + (planet.name === SKY_START_PLANET ? '' : ' · ' + escapeHtml(planet.cell)) + '</span><br>' + escapeHtml(planet.fact) + '</span>'
+      + '<button type="button" class="sky-info-close" aria-label="Close planet details" onclick="skyCloseInfo()">&#10005;</button>';
+  }
   const picks = skyPlanetPicksAvailable();
   const starsNeeded = SKY_STARS_PER_PLANET - (skyStarIds().length % SKY_STARS_PER_PLANET);
   const locked = SKY_PLANETS.filter(p => !unlocked.includes(p.name));
@@ -3702,6 +3725,7 @@ function skyRenderInfo() {
   box.innerHTML = html;
   box.querySelectorAll('.sky-card').forEach(card => { card.onclick = () => { skyPickerChoice = card.dataset.planet; skyRenderInfo(); }; });
 }
+function skyCloseInfo() { skySelectedPlanet = ''; skyRenderInfo(); }
 function skyTogglePicker() { skyPickerOpen = !skyPickerOpen; skyPickerChoice = ''; skyRenderInfo(); }
 function skyConfirmUnlock() {
   if (!skyPickerChoice || skyPlanetPicksAvailable() < 1) return;
@@ -3725,7 +3749,7 @@ function skyRender() {
   starIds.forEach(id => field.appendChild(skyMakeStar(id, positions['star:' + id] || skyDefaultStarPosition(id))));
   document.getElementById('sky-summary').textContent = starIds.length === 0
     ? 'No stars yet. Push a drop or drip something into the lake to earn one.'
-    : starIds.length + (starIds.length === 1 ? ' star' : ' stars') + ', one for each piece of intel you sent.';
+    : 'Tap a planet to read about it. ' + starIds.length + (starIds.length === 1 ? ' star' : ' stars') + ', one for each piece of intel you sent.';
   document.getElementById('sky-legend').innerHTML = Object.keys(SKY_FACTION_COLOURS)
     .map(name => '<span><i style="background:' + SKY_FACTION_COLOURS[name] + '"></i>' + name + '</span>').join('');
   skyRenderInfo();
