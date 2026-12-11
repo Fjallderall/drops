@@ -263,6 +263,12 @@
     border-bottom: 1px solid var(--border);
   }
   .ripple-item:last-child { border-bottom: none; }
+  [data-read] { cursor: pointer; }
+  [data-read]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [data-read]:active { background: var(--accent-muted); }
+  .read-meta { font-size: 0.78rem; color: var(--text-muted); margin: 8px 0 4px; line-height: 1.6; }
+  .read-title { font-size: 1.1rem; margin: 4px 0 8px; font-weight: 600; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+  .read-content { margin-top: 12px; font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .ripple-top { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); }
   .ripple-streams { color: var(--accent); }
   .ripple-snippet { font-size: 0.85rem; color: var(--text); }
@@ -765,6 +771,9 @@
       <div class="bracket-label" style="margin-top:20px"><span class="b">[</span> RIPPLE FEED — LAST HOUR <span class="b">]</span></div>
       <div id="ripple-container"><!-- populated by renderRippleFeed() --></div>
 
+      <div class="bracket-label" style="margin-top:20px"><span class="b">[</span> ALL MESSAGES <span class="b">]</span></div>
+      <div id="all-messages-container"><!-- populated by renderAllMessages() --></div>
+
       <div class="device-row">
         <button class="btn btn-secondary btn-sm" onclick="logout()">Log out</button>
       </div>
@@ -943,6 +952,16 @@
     </section>
 
     <!-- ══════════════════════════ SCREEN: SKY (stars and planets) ══════════════════════════ -->
+    <!-- ══════════════════════════ SCREEN: READ (one full message, opened from the feeds) ══════════════════════════ -->
+    <section id="screen-read" class="screen" aria-labelledby="read-title">
+      <button class="btn btn-ghost btn-sm back-btn" type="button" onclick="closeReader()">&#8592; Back</button>
+      <div class="bracket-label"><span class="b">[</span> MESSAGE <span class="b">]</span></div>
+      <div class="read-meta" id="read-meta"></div>
+      <h2 class="read-title" id="read-title"></h2>
+      <div class="streams-row" id="read-streams"></div>
+      <div class="read-content" id="read-content"></div>
+    </section>
+
     <section id="screen-sky" class="screen" aria-labelledby="sky-heading">
       <button class="btn btn-ghost btn-sm back-btn" type="button" onclick="goBack('sky')">&#8592; Back</button>
       <div class="bracket-label"><span class="b">[</span> <span id="sky-heading">Uncovering the universe one drop at a time</span> <span class="b">]</span></div>
@@ -1361,7 +1380,7 @@ function navigateTo(name, isGoingBack) {
 
   document.getElementById('refresh-btn').style.display = (name === 'home' || name === 'dive') ? '' : 'none';
 
-  if (name === 'home') { droppyRenderHome(); renderUplinks(); renderRippleFeed(); renderIcBanners(); refreshIcBanners(); }
+  if (name === 'home') { droppyRenderHome(); renderUplinks(); renderRippleFeed(); renderAllMessages(); renderIcBanners(); refreshIcBanners(); }
   if (name === 'new')  { renderIcBanners(); refreshIcBanners(); fetchStreamsInBackground(); renderStreamSuggestions('field-streams'); }
   if (name === 'dive') { renderDiveStreamFilters(); if (!diveResults.length || Date.now() - diveLoadedAt > 30000) performDive(); }
   if (name === 'lake') { renderLakeList(); }
@@ -1382,7 +1401,7 @@ async function refreshCurrentScreen() {
     const activeNav = document.querySelector('.nav-btn.active');
     const screen = activeNav ? activeNav.dataset.screen : 'home';
 
-    if (screen === 'home') { await Promise.all([renderUplinks(), renderRippleFeed(), refreshIcBanners()]); }
+    if (screen === 'home') { await Promise.all([renderUplinks(), renderRippleFeed(), renderAllMessages(), refreshIcBanners()]); }
     if (screen === 'new')  { await refreshIcBanners(); }
     if (screen === 'dive') {
       renderDiveStreamFilters();
@@ -1524,6 +1543,105 @@ function cacheNoteHtml(ts) {
   return `<div class="cache-note">Showing saved copy · last updated ${escapeHtml(formatClock(ts))}</div>`;
 }
 
+/* ================================================================
+   READER: one tap on a message anywhere opens it in full.
+   Cards put their message in `readerItems` and carry data-read="<key>"; one click listener opens it.
+   ================================================================ */
+const readerItems = new Map();
+let readerReturnScreen = 'home';
+
+/** Registers a message for the reader and returns the attributes that make its card tappable. */
+function readableAttributes(message) {
+  const key = 'm:' + (message.id || message.datetime || readerItems.size);
+  readerItems.set(key, message);
+  return 'role="button" tabindex="0" data-read="' + escapeHtml(key) + '" aria-label="Open the full message"';
+}
+function openReader(key) {
+  const message = readerItems.get(key);
+  if (!message) return;
+  const active = document.querySelector('.screen.active');
+  const from = active ? active.id.replace('screen-', '') : 'home';
+  if (from !== 'read') readerReturnScreen = from;
+  const ic = message.icdatetime || (message.datetime ? computeIcClient(message.datetime) : '');
+  const meta = [];
+  if (ic) meta.push('In-game ' + formatIcDateAndTime(ic));
+  if (message.datetime) meta.push('Offgame ' + formatDateOnly(message.datetime) + ' ' + formatTime(message.datetime).slice(-5));
+  if (message.author) meta.push('by ' + escapeHtml(message.author));
+  document.getElementById('read-meta').innerHTML = meta.join(' · ');
+  document.getElementById('read-title').textContent = message.title || '';
+  document.getElementById('read-title').hidden = !message.title;
+  document.getElementById('read-streams').innerHTML = String(message.streams || '').split(',').map(x => x.trim()).filter(Boolean)
+    .map(x => '<span class="stream-chip">' + escapeHtml(x) + '</span>').join('');
+  document.getElementById('read-content').textContent = message.content || '';
+  showScreen('read');
+  document.getElementById('refresh-btn').style.display = 'none';
+  document.getElementById('screen-container').scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+function closeReader() { navigateTo(readerReturnScreen); }
+document.addEventListener('click', e => {
+  const card = e.target.closest('[data-read]');
+  if (card) openReader(card.dataset.read);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest && e.target.closest('[data-read]');
+  if (card && e.target === card) { e.preventDefault(); openReader(card.dataset.read); }
+});
+
+/* ALL MESSAGES on Home: every public drop, newest first, a page at a time. */
+const ALL_MESSAGES_PAGE = 25;
+let allMessages = [];
+let allMessagesShown = 0;
+function drawAllMessagesPage(container) {
+  const old = container.querySelector('.all-more');
+  if (old) old.remove();
+  const next = allMessages.slice(allMessagesShown, allMessagesShown + ALL_MESSAGES_PAGE);
+  container.insertAdjacentHTML('beforeend', next.map(r => `
+    <div class="ripple-item" ${readableAttributes(r)}>
+      <div class="ripple-top">
+        <span>${escapeHtml(formatTime(r.icdatetime || r.datetime))} — ${escapeHtml(r.author)}</span>
+        <span class="ripple-streams">${escapeHtml((r.streams || '').split(',').slice(0, 2).join(' '))}</span>
+      </div>
+      <div class="ripple-snippet">${escapeHtml(r.title)} — ${escapeHtml(String(r.content).slice(0, 90))}${String(r.content).length > 90 ? '…' : ''}</div>
+    </div>`).join(''));
+  allMessagesShown += next.length;
+  if (allMessagesShown < allMessages.length) {
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'btn btn-secondary all-more';
+    more.textContent = 'Show more (' + (allMessages.length - allMessagesShown) + ' left)';
+    more.onclick = () => drawAllMessagesPage(container);
+    container.appendChild(more);
+  }
+}
+function drawAllMessages(container, items, staleTs) {
+  allMessages = items;
+  allMessagesShown = 0;
+  container.innerHTML = '';
+  if (!items.length) {
+    container.innerHTML = '<div class="empty-state" style="padding:16px 0">No messages yet.</div>';
+    return;
+  }
+  drawAllMessagesPage(container);
+  if (staleTs) container.insertAdjacentHTML('beforeend', cacheNoteHtml(staleTs));
+}
+async function renderAllMessages() {
+  const container = document.getElementById('all-messages-container');
+  const cached = cacheGet('allmessages');
+  if (cached) drawAllMessages(container, cached.data.results || [], null);
+  else container.innerHTML = '<div class="empty-state" style="padding:16px 0">Reading the lake...</div>';
+  try {
+    const data = await apiGet('dive', { q: '', streams: '', author: state.username, source: 'drops' });
+    if (data.error) throw new Error(data.error);
+    cacheSet('allmessages', data);
+    drawAllMessages(container, data.results || [], null);
+  } catch (err) {
+    if (cached) drawAllMessages(container, cached.data.results || [], cached.t);
+    else container.innerHTML = feedErrorHtml('The message list', 'renderAllMessages', err);
+  }
+}
+
 function drawUplinks(container, items, staleTs) {
   const note = staleTs ? cacheNoteHtml(staleTs) : '';
   if (!items.length) {
@@ -1531,7 +1649,7 @@ function drawUplinks(container, items, staleTs) {
     return;
   }
   container.innerHTML = items.map(u => `
-    <div class="uplink-box">
+    <div class="uplink-box" ${readableAttributes({ id: 'uplink:' + u.timestamp, title: 'Current Waves', content: u.message, datetime: u.timestamp, author: '', streams: '' })}>
       <div class="uplink-label">Current Waves</div>
       <div class="uplink-msg">${escapeHtml(u.message)}</div>
       <div class="uplink-time">${escapeHtml(formatTime(u.timestamp))}</div>
@@ -1562,7 +1680,7 @@ function drawRipples(container, items, staleTs) {
     return;
   }
   container.innerHTML = items.map(r => `
-    <div class="ripple-item">
+    <div class="ripple-item" ${readableAttributes(r)}>
       <div class="ripple-top">
         <span>${escapeHtml(formatTime(r.icdatetime || r.datetime))} — ${escapeHtml(r.author)}</span>
         <span class="ripple-streams">${escapeHtml((r.streams||'').split(',').slice(0,2).join(' '))}</span>

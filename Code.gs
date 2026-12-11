@@ -983,12 +983,16 @@ function handleRippleFeed_(params) {
     results: rows.map(r => {
       const streams = String(r.streams).split(',').map(s => s.trim()).filter(Boolean);
       return {
+        id: r.id,
         datetime: r.datetime,
         icdatetime: r.icdatetime,
         author: r.author,
         source: r.source || 'unknown',
         streams: streams.slice(0, 2),
         snippet: String(r.content).slice(0, 50),
+        title: r.title,
+        content: r.content,
+        allStreams: String(r.streams),
       };
     }),
   };
