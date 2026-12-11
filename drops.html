@@ -508,9 +508,12 @@
   .sky-planet-item { background: transparent; border: 0; padding: 0; cursor: pointer; z-index: 1; }
   .sky-item:not(.sky-planet-item) { z-index: 2; }
   .sky-field-wrap { position: relative; }
-  .sky-info { position: absolute; left: 8px; right: 8px; top: 50%; transform: translateY(-50%); z-index: 6; display: flex; gap: 12px; align-items: center; padding: 8px 10px; background: var(--surface); border: 2px solid var(--border); border-radius: 8px; font-size: 0.8rem; }
+  .sky-info { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: min(240px, calc(100% - 16px)); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 16px 16px; background: var(--surface); border: 2px solid var(--border); border-radius: 12px; text-align: center; }
+  .sky-info-art { display: block; width: 96px; height: 96px; }
+  .sky-info-name { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.04em; }
+  .sky-info-faction { display: inline-block; padding: 2px 10px; border: 1px solid currentColor; border-radius: 999px; font-size: 0.72rem; }
   .sky-info[hidden] { display: none; }
-  .sky-info-close { flex: 0 0 44px; height: 44px; background: transparent; border: 0; color: var(--text-muted); font-size: 1.1rem; cursor: pointer; }
+  .sky-info-close { position: absolute; top: 0; right: 0; width: 44px; height: 44px; background: transparent; border: 0; color: var(--text-muted); font-size: 1.1rem; cursor: pointer; }
   .sky-unlock-text { font-size: 0.8rem; color: var(--text-muted); margin: 8px 0 0; }
   .sky-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 8px; max-height: 55vh; overflow-y: auto; border: 1px solid var(--border-strong, var(--border)); border-radius: 8px; background: var(--surface, transparent); }
   .sky-card { flex-shrink: 0; display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 64px; padding: 8px; background: transparent; color: var(--text); border: 2px solid var(--border); border-radius: 8px; cursor: pointer; font: inherit; font-size: 0.8rem; }
@@ -3729,8 +3732,9 @@ function skyRenderInfo() {
   info.hidden = !planet;
   if (planet) {
     info.style.borderColor = SKY_FACTION_COLOURS[planet.faction];
-    info.innerHTML = '<span class="sky-card-art">' + skyPlanetSvg(planet) + '</span>'
-      + '<span class="sky-card-text"><strong>' + escapeHtml(planet.name) + '</strong> <span class="sky-card-faction" style="color:' + SKY_FACTION_COLOURS[planet.faction] + '">' + (planet.name === planet.faction ? 'Neutral' : escapeHtml(planet.faction) + ' · ' + escapeHtml(planet.cell)) + '</span></span>'
+    info.innerHTML = '<span class="sky-info-art">' + skyPlanetSvg(planet) + '</span>'
+      + '<span class="sky-info-name">' + escapeHtml(planet.name) + '</span>'
+      + '<span class="sky-info-faction" style="color:' + SKY_FACTION_COLOURS[planet.faction] + '">' + (planet.name === planet.faction ? 'Neutral' : escapeHtml(planet.faction) + ' · ' + escapeHtml(planet.cell)) + '</span>'
       + '<button type="button" class="sky-info-close" aria-label="Close planet details" onclick="skyCloseInfo()">&#10005;</button>';
   }
   const picks = skyPlanetPicksAvailable();

@@ -173,3 +173,6 @@ Own tab (fifth nav button), ASCII drop face, modelled on the Cyberrat in `Fjalld
 
 ## Test notes
 Checked in headless Chromium at 390 x 844 with a mocked backend: login and reload, draft restore, offline save and push, auto-flush on `online`, cached Home, Dive paging, offline search, restore, accent persistence. Not tested on a real phone or against the real Apps Script.
+
+## Sky planet card (11-12-2026)
+With the blurbs gone, the tapped-planet card (`#sky-info`) is a compact centred card: large planet graphic, name, faction chip (cell included; Eos shows "Neutral"), close button top right. The picker cards still show graphic, name and faction side by side. `sw.js` cache `drops-shell-v56`. Checked in headless Chromium; Rose's phone screenshot showed the previous wide version looking empty.
