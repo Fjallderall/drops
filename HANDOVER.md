@@ -1,6 +1,14 @@
 # Drops: handover (10-12-2026)
 
+## Open for the next session (11-12-2026)
+- **Rose to do in the live Sheet:** tab `DroppyContent`, change the `dumpprompt` line "dump it. The water will carry it" to "drip it. The water will carry it"; optionally Find & Replace in the Drops tab (stream `dump` to `drip`, title `Dump` to `Drip`); optionally clear the tab `PrivateMirror` (old copies; copying is switched off). Claude may only touch the Drive with explicit permission.
+- **Check after the next push:** the GitHub Action deployed `Code.gs`; the admin Overview tile "Backend calls this hour" shows a number instead of a dash (that proves the new backend is live).
+- **Never tested on real hardware:** iOS Safari, Firefox for Android, the TV and the touch table, QR scan from print, other players' real drips. Everything so far was checked in headless Chromium with a stubbed backend.
+- **Offered, not requested:** show the stream suggestions (`SUGGESTED_STREAMS` in `drops-status.html`) in the app's tag input too; draw the Home-card face as the SVG drop with the chosen face instead of the text face; check the poster for "not private" wording.
+- Poster: Design artifact "Drops poster" (slug `0e2fa56e-6dce-470e-b50e-e970d1e483d0`), edited by Rose herself in places; read it again before changing it.
+
 ## State
+- Status dashboard: "All drops" tab (header, next to the gear) shows every drop ever in one long list, newest first, with a one-line preview; reuses the full-lake dive call the overview tiles make each refresh (no extra calls); tab taps and scrolling do not trigger tap-to-refresh.
 - Backend call counter: Code.gs counts every doGet/doPost per UTC hour in CacheService (approximate, 6 h kept; countBackendCall_, getCallStats_), returned by adminOverview as callStats; admin Overview shows a "Backend calls this hour" tile and an hourly table. Admin "Auto refresh" switch (remembered per device, default on); off = manual Refresh only.
 - Admin page: colour swatches and light/dark toggle moved into a settings gear (top right, next to Refresh), same as the status dashboard and the app.
 - Admin page pulls in fresh data by itself every 60 s (AUTO_REFRESH_SECONDS): Overview tables plus the open tab (Uplinks, Surfaced, Public Lake, OffG); quiet (no Loading flashes, no alerts), paused while the tab is hidden, OffG form skipped while it holds unsaved typing; "Updated HH:MM" under the title.

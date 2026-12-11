@@ -63,7 +63,7 @@
   }
 
   header {
-    display: flex; align-items: center; justify-content: space-between;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
     padding: 20px 32px; border-bottom: 1px solid var(--border); flex-shrink: 0;
   }
   header h1 {
@@ -147,6 +147,21 @@
   .tile .label { font-size: 0.68rem; color: var(--text-muted); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
 
   /* ── Recent activity list ── */
+  /* View switch in the header: Overview (the usual dashboard) or All drops (every drop ever, one long list). */
+  .view-tabs { display: flex; gap: 8px; margin: 0 24px; }
+  .view-tab {
+    min-height: 44px; padding: 8px 16px; background: none; border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text-muted); font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.08em;
+    text-transform: uppercase; cursor: pointer;
+  }
+  .view-tab[aria-current="page"] { color: var(--accent); border-color: var(--accent); background: var(--surface); }
+  .view-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #view-all { flex: 1; overflow-y: auto; padding: 24px 88px 24px 32px; }   /* room for the countdown ring */
+  #view-all[hidden], #view-overview[hidden] { display: none; }   /* author display rules (grid) would otherwise beat [hidden] */
+  #view-all .panel { overflow: visible; }
+  #view-all .activity-item { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+  .all-drop-title { font-weight: 700; }
+  .all-drop-preview { color: var(--text-muted); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
   .activity-item { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
   .activity-item:last-child { border-bottom: none; }
   .activity-top { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 0.72rem; margin-bottom: 3px; }
@@ -261,6 +276,10 @@
       <div class="sub" id="last-updated">Loading...</div>
       <div class="sub" id="ic-date-header">Date: —</div>
     </div>
+    <nav class="view-tabs" aria-label="View">
+      <button type="button" class="view-tab" id="tab-overview" aria-current="page" onclick="showView('overview')">Overview</button>
+      <button type="button" class="view-tab" id="tab-all" onclick="showView('all')">All drops</button>
+    </nav>
     <div class="display-wrap">
       <button class="icon-btn" id="display-btn" aria-label="Settings" aria-expanded="false" aria-controls="display-menu" title="Settings"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       <div id="display-menu" class="display-menu" role="group" aria-label="Settings">
@@ -277,7 +296,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="view-overview">
     <div class="panel">
       <div class="panel-title">[ Datalake overview ]</div>
       <div class="tiles" id="tiles-container"></div>
@@ -301,6 +320,13 @@
       </div>
     </div>
   </main>
+
+  <section id="view-all" hidden aria-label="All drops">
+    <div class="panel">
+      <div class="panel-title" id="all-drops-title">[ All drops, newest first ]</div>
+      <div id="all-drops-list"></div>
+    </div>
+  </section>
 
   <!-- Stream picker modal -->
   <div id="stream-picker-overlay" class="modal-overlay">
@@ -603,6 +629,53 @@ function renderRecent(items) {
   `).join('');
 }
 
+/* All drops view: every drop ever posted, newest first. The list reuses the full-lake request the
+   overview tiles already make once per refresh, so showing this tab costs no extra calls. */
+let allDrops = null;            // the latest full list, or null while nothing has loaded
+let currentView = 'overview';
+let allDropsShown = '';         // signature of what is on screen, so an unchanged list is not redrawn (keeps the scroll position)
+
+function showView(name) {
+  currentView = name === 'all' ? 'all' : 'overview';
+  document.getElementById('view-overview').hidden = currentView !== 'overview';
+  document.getElementById('view-all').hidden = currentView !== 'all';
+  document.getElementById('tab-overview').toggleAttribute('aria-current', currentView === 'overview');
+  document.getElementById('tab-all').toggleAttribute('aria-current', currentView === 'all');
+  if (currentView === 'overview') document.getElementById('tab-overview').setAttribute('aria-current', 'page');
+  else document.getElementById('tab-all').setAttribute('aria-current', 'page');
+  if (currentView === 'all') loadAllDrops();
+}
+
+async function loadAllDrops() {
+  if (!allDrops) {
+    document.getElementById('all-drops-list').innerHTML = '<div class="empty-state">Loading...</div>';
+    try { allDrops = (await apiGet('dive', { q: '', streams: '' })).results || []; }
+    catch (err) {
+      document.getElementById('all-drops-list').innerHTML = '<div class="empty-state">Failed to load — ' + escapeHtml(err.message) + '</div>';
+      return;
+    }
+  }
+  renderAllDrops();
+}
+
+function renderAllDrops() {
+  if (currentView !== 'all' || !allDrops) return;
+  const signature = allDrops.length + '|' + (allDrops[0] ? allDrops[0].id : '') + '|' + (allDrops[allDrops.length - 1] ? allDrops[allDrops.length - 1].id : '');
+  if (signature === allDropsShown) return;
+  allDropsShown = signature;
+  document.getElementById('all-drops-title').textContent = '[ All drops, newest first: ' + allDrops.length + ' ]';
+  document.getElementById('all-drops-list').innerHTML = allDrops.length ? allDrops.map(r => `
+    <div class="activity-item">
+      <div class="activity-top">
+        <span>${escapeHtml(formatIcFull(r.icdatetime || r.datetime))} · ${escapeHtml(r.author)}</span>
+        <span class="activity-streams">${escapeHtml((r.streams || '').split(',').map(x => x.trim()).filter(Boolean).join(' '))}</span>
+      </div>
+      <div class="all-drop-title">${escapeHtml(r.title)}</div>
+      ${r.content ? '<div class="all-drop-preview">' + escapeHtml(String(r.content).replace(/\s+/g, ' ')) + '</div>' : ''}
+    </div>
+  `).join('') : '<div class="empty-state">No drops yet.</div>';
+}
+
 async function renderOverviewTiles(recentItems) {
   const container = document.getElementById('tiles-container');
   // Total drops overall via a broad dive (empty query returns everything).
@@ -610,6 +683,8 @@ async function renderOverviewTiles(recentItems) {
   try {
     const all = await apiGet('dive', { q: '', streams: '' });
     total = (all.results || []).length;
+    allDrops = all.results || [];
+    renderAllDrops();
   } catch (err) { /* leave as — on failure */ }
 
   const activeAuthors = new Set(recentItems.map(r => r.author)).size;
@@ -982,7 +1057,8 @@ document.getElementById('ring-fg').style.strokeDashoffset = 0;
 setInterval(tickCountdown, 1000);
 
 // Tap anywhere (touch-table friendly) to force an immediate refresh.
-document.getElementById('dash').addEventListener('click', () => {
+document.getElementById('dash').addEventListener('click', event => {
+  if (event.target.closest('.view-tabs, #view-all')) return;
   secondsLeft = REFRESH_SECONDS;
   refreshDashboard();
 });
