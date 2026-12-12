@@ -643,6 +643,16 @@
     overflow-wrap: anywhere; transition: border-color 0.4s;
   }
   .droppy-emote-frame:empty { visibility: hidden; }
+  /* DR0PPy wanders sideways: the script moves .droppy-stage (frame and drop together) and adds .walking while it
+     goes, which makes the drop hop with a slight lean in the walking direction (--lean). */
+  .droppy-stage { will-change: transform; }
+  @media (prefers-reduced-motion: no-preference) {
+    .droppy-stage.walking .droppy-face svg { animation: droppy-step 0.6s ease-in-out infinite; }
+  }
+  @keyframes droppy-step {
+    0%, 100% { transform: translateY(0) rotate(var(--lean, 0deg)) scale(1.03, 0.97); }
+    50% { transform: translateY(-9px) rotate(var(--lean, 0deg)) scale(0.98, 1.03); }
+  }
   .droppy-panel.droppy-urgent .droppy-emote-frame { border-color: var(--danger); color: var(--danger); }
   .droppy-quote { min-height: 2.6em; text-align: center; font-size: 0.85rem; color: var(--text); margin: 4px 0 10px; }
   .droppy-stats { font-family: var(--font-mono); font-size: 0.78rem; margin-bottom: 12px; white-space: pre; overflow-x: auto; }
@@ -923,8 +933,10 @@
           <input type="text" id="droppy-name-input" class="droppy-name-input" maxlength="16" style="display:none" aria-label="New name" onblur="droppySaveName()" onkeydown="droppyRenameKey(event)" />
           <div class="droppy-mood" id="droppy-mood" aria-live="polite"></div>
         </div>
-        <div class="droppy-emote-frame" id="droppy-emote" aria-hidden="true"></div>
-        <button class="droppy-face" id="droppy-face" onclick="droppyAffection()" aria-label="Pet DR0PPy"></button>
+        <div class="droppy-stage" id="droppy-stage">
+          <div class="droppy-emote-frame" id="droppy-emote" aria-hidden="true"></div>
+          <button class="droppy-face" id="droppy-face" onclick="droppyAffection()" aria-label="Pet DR0PPy"></button>
+        </div>
         <div class="droppy-quote" id="droppy-quote" aria-live="polite"></div>
         <div class="droppy-badges" id="droppy-badges"></div>
         <div class="droppy-stats" id="droppy-stats" role="img" aria-label=""></div>
@@ -3925,6 +3937,45 @@ function skyReset() {
   skyRender();
 }
 
+/* ── Walking: DR0PPy wanders left and right in its panel while the DR0PPy tab is open ──
+   It walks (hopping) to a random spot, rests a few seconds, and goes again. Not used with reduced motion. */
+const DROPPY_HOP_MS = 600;          // must match the droppy-step animation duration
+const DROPPY_WALK_PX_PER_S = 38;
+let droppyWalkX = 0;
+let droppyWalkStarted = false;
+function droppyWalkOnce() {
+  const stage = document.getElementById('droppy-stage');
+  const screen = document.getElementById('screen-droppy');
+  if (!stage || !screen.classList.contains('active') || document.hidden) { setTimeout(droppyWalkOnce, 3000); return; }
+  const svg = stage.querySelector('.droppy-face svg');
+  const frame = document.getElementById('droppy-emote');
+  const panel = document.getElementById('droppy-panel');
+  const inner = panel.clientWidth - 28;   // the panel's padding
+  const widest = Math.max(svg ? svg.getBoundingClientRect().width : 0, frame ? frame.getBoundingClientRect().width : 0);
+  const room = Math.max(0, (inner - widest) / 2 - 4);
+  if (room < 12) { setTimeout(droppyWalkOnce, 3000); return; }
+  let target = (Math.random() * 2 - 1) * room;
+  if (Math.abs(target - droppyWalkX) < room * 0.4) target = droppyWalkX > 0 ? -room * (0.4 + Math.random() * 0.6) : room * (0.4 + Math.random() * 0.6);
+  const distance = Math.abs(target - droppyWalkX);
+  const hops = Math.max(2, Math.round((distance / DROPPY_WALK_PX_PER_S) * 1000 / DROPPY_HOP_MS));
+  const duration = hops * DROPPY_HOP_MS;
+  stage.style.setProperty('--lean', (target > droppyWalkX ? 5 : -5) + 'deg');
+  stage.style.transition = 'transform ' + duration + 'ms linear';
+  stage.classList.add('walking');
+  stage.style.transform = 'translateX(' + Math.round(target) + 'px)';
+  droppyWalkX = target;
+  setTimeout(() => {
+    stage.classList.remove('walking');
+    setTimeout(droppyWalkOnce, 2500 + Math.random() * 4500);
+  }, duration);
+}
+function droppyStartWalking() {
+  if (droppyWalkStarted) return;
+  droppyWalkStarted = true;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  setTimeout(droppyWalkOnce, 1500);
+}
+
 /* ── Idle life while the tab is open ── */
 function droppyIdleTick() {
   droppyDecay();
@@ -3966,6 +4017,7 @@ function droppyRenderHome() {
 }
 function droppyOpen() {
   if (!droppy) return;
+  droppyStartWalking();
   droppyDecay();
   droppyRender();
   if (!droppy.log.length) { droppyLog(droppy.name + ' wakes up in the datalake.'); droppyPersist(); droppyRender(); }
