@@ -4,7 +4,7 @@
    Only the files in CORE are handled. Everything else (the admin page, the
    status dashboard, Apps Script requests) goes straight to the network.
    Bump CACHE when you add files to CORE. */
-const CACHE = 'drops-shell-v59';
+const CACHE = 'drops-shell-v60';
 const CORE = ['./', './index.html', './drops.html', './manifest.webmanifest',
               './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 

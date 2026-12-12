@@ -520,7 +520,8 @@
   .sky-info-faction { display: inline-block; padding: 2px 10px; border: 1px solid currentColor; border-radius: 999px; font-size: 0.72rem; }
   .sky-info[hidden] { display: none; }
   .sky-info-close { position: absolute; top: 0; right: 0; width: 44px; height: 44px; background: transparent; border: 0; color: var(--text-muted); font-size: 1.1rem; cursor: pointer; }
-  .sky-unlock-text { font-size: 0.8rem; color: var(--text-muted); margin: 8px 0 0; }
+  .sky-unlock { margin: 0 0 8px; }
+  .sky-unlock-text { font-size: 0.8rem; color: var(--text-muted); margin: 0; }
   .sky-picker { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 8px; max-height: 55vh; overflow-y: auto; border: 1px solid var(--border-strong, var(--border)); border-radius: 8px; background: var(--surface, transparent); }
   .sky-card { flex-shrink: 0; display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 64px; padding: 8px; background: transparent; color: var(--text); border: 2px solid var(--border); border-radius: 8px; cursor: pointer; font: inherit; font-size: 0.8rem; }
   .sky-card.chosen { background: var(--accent-muted); }
@@ -966,12 +967,12 @@
       <button class="btn btn-ghost btn-sm back-btn" type="button" onclick="goBack('sky')">&#8592; Back</button>
       <div class="bracket-label"><span class="b">[</span> <span id="sky-heading">Uncovering the universe one drop at a time</span> <span class="b">]</span></div>
       <p id="sky-summary" style="font-size:0.85rem;color:var(--text-muted);margin:0 0 8px"></p>
+      <div id="sky-unlock" class="sky-unlock"></div>
       <div class="sky-field-wrap">
         <div class="sky-field" id="sky-field" aria-label="Your sky. Drag stars, or focus one and use the arrow keys."></div>
         <div class="sky-info" id="sky-info" aria-live="polite" hidden></div>
       </div>
       <div class="sky-legend" id="sky-legend"></div>
-      <div id="sky-unlock"></div>
       <button class="btn btn-ghost btn-sm" type="button" style="margin-top:8px" onclick="skyReset()">Reset stars</button>
     </section>
 
