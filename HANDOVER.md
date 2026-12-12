@@ -184,3 +184,4 @@ With the blurbs gone, the tapped-planet card (`#sky-info`) is a compact centred 
 - The reader shows only the in-game date, no real (offgame) date (Rose, 11-12-2026).
 - The reader's date line is just the IC date and time, without a label (Rose, 11-12-2026).
 - The planet unlock button / progress line now sits above the map on the sky screen (before, it was below the 62vh map, outside the first screen on a phone, so a waiting pick could go unnoticed). Verified with exactly 5 pushed drops: 1 pick, unlock works. `sw.js` cache `drops-shell-v60`.
+- When a planet pick is waiting, the unlock button moves to the top of the sky screen, right under Back (otherwise the progress line stays above the map). `sw.js` cache `drops-shell-v61`.

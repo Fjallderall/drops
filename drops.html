@@ -3860,6 +3860,11 @@ function skyRenderInfo() {
   const locked = SKY_PLANETS.filter(p => !unlocked.includes(p.name));
   const box = document.getElementById('sky-unlock');
   document.getElementById('sky-btn').classList.toggle('has-pick', picks > 0 && locked.length > 0);
+  // A waiting pick goes right under the Back button; the progress line stays above the map.
+  const screen = document.getElementById('screen-sky');
+  const waiting = picks > 0 && locked.length > 0;
+  if (waiting) screen.insertBefore(box, screen.querySelector('.bracket-label'));
+  else screen.insertBefore(box, screen.querySelector('.sky-field-wrap'));
   if (!locked.length) { box.innerHTML = '<p class="sky-unlock-text">Every planet is unlocked.</p>'; return; }
   if (picks < 1) {
     box.innerHTML = '<p class="sky-unlock-text">' + starsNeeded + (starsNeeded === 1 ? ' more star' : ' more stars') + ' until you can unlock a planet.</p>';
