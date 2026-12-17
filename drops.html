@@ -464,6 +464,7 @@
   .menu-button-row { display: flex; flex-wrap: wrap; column-gap: 20px; }
   .privacy-heading { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
   .privacy-label { display: flex; align-items: flex-start; gap: 10px; text-transform: none; letter-spacing: 0; font-size: 0.85rem; color: var(--text); font-weight: 400; margin: 0; min-height: 44px; cursor: pointer; }
+  .privacy-label a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
   .privacy-label input { width: 22px; height: 22px; min-height: 0; flex: none; margin-top: 1px; accent-color: var(--accent); }
   .privacy-note { font-size: 0.74rem; color: var(--text-muted); margin: 4px 0 0; }
   .device-row {
@@ -705,7 +706,7 @@
       <p class="privacy-note" id="privacy-note"></p>
       <label class="privacy-label" for="privacy-agree-toggle">
         <input type="checkbox" id="privacy-agree-toggle" onchange="setPrivacyAgreement(this.checked)" />
-        <span>I have read this and agree</span>
+        <span id="privacy-agree-label"></span>
       </label>
       <div class="menu-button-row">
         <button class="btn btn-ghost btn-sm tutorial-restart" onclick="startTutorialFromSettings()">Show tutorial</button>
@@ -996,7 +997,7 @@
         removes it from this device; a drop you pushed stays in the datalake.</p>
       </div>
 
-      <div class="help-section">
+      <div class="help-section" id="privacy-statement">
         <h2>Privacy</h2>
         <p>Drops is an IC (in character) app and is not totally private. Roos can see
         what you send into it, IC and OC alike.</p>
@@ -1321,12 +1322,14 @@ async function resetApp() {
 
 /* About screen: opened from the footer ("⌁ drops"), or by tapping the login mark five times. */
 let screenBeforeAbout = 'login';
-function openAbout() {
+function openAbout(sectionId) {
   const active = document.querySelector('.screen.active');
   if (active && active.id !== 'screen-devnotes') screenBeforeAbout = active.id.replace('screen-', '');
   endTutorial();
   showScreen('devnotes');
   window.scrollTo(0, 0);
+  const section = sectionId && document.getElementById(sectionId);
+  if (section) section.scrollIntoView();
 }
 /** The About button in the settings menu: closes the menu, then opens the same screen as the footer. */
 function openAboutFromSettings() {
@@ -1335,7 +1338,10 @@ function openAboutFromSettings() {
 }
 function closeAbout() {
   if (screenBeforeAbout === 'login' || !state.username) showScreen('login');
-  else navigateTo(screenBeforeAbout);
+  else {
+    navigateTo(screenBeforeAbout);
+    askForPrivateDropConsentIfNeeded();   // the first-login notice was closed by its "understand" link: ask again
+  }
 }
 
 /* ================================================================
@@ -1801,7 +1807,7 @@ function startHeartbeat() {
 
 /* ── Privacy notice (IC warning) ──
    The app is IC (in character): information in it can be stolen IC. The notice is shown once per login at
-   the first login. It has a checkbox "I have read this and agree". The checkbox switches nothing on or off:
+   the first login. It has a checkbox "I have read this, understand and agree". The checkbox switches nothing on or off:
    it is a record, sent to the Sheet as Sessions.consent (yes / no / empty before the notice was shown), so
    players who did not agree can be asked about it. The same checkbox is in Settings. Nothing the player
    only saved is ever sent to the server: unpushed drops and drafts stay on the device. Stored per login
@@ -1810,6 +1816,8 @@ function startHeartbeat() {
    - agreed:     '1' or '0'; missing = use noticeSeen ('1' there meant Understood with sharing on). */
 const STORAGE_KEY_PRIVACY_SEEN   = 'drops_share_private_v1_';   // key name kept so existing players are not asked again
 const STORAGE_KEY_PRIVACY_AGREED = 'drops_privacy_agreed_v1_';
+/** The checkbox label. "understand" links to the privacy statement (About > Privacy). */
+const PRIVACY_AGREE_LABEL_HTML = 'I have read this, <a href="#privacy-statement" onclick="openPrivacyStatement(event)" title="About privacy while using this app" aria-label="understand (about privacy while using this app)">understand</a> and agree';
 const PRIVACY_NOTICE_TEXT = 'Entries in this app are IC and treated as such. (This app is not totally private.) OC questions or concerns? Ask Roos.';
 
 function readPrivacyNoticeSeen() {
@@ -1833,6 +1841,7 @@ function privacyAgreementForServer() {
 
 function renderPrivacySetting() {
   document.getElementById('privacy-note').textContent = PRIVACY_NOTICE_TEXT;
+  document.getElementById('privacy-agree-label').innerHTML = PRIVACY_AGREE_LABEL_HTML;
   document.getElementById('privacy-agree-toggle').checked = hasAgreedToPrivacyNotice();
 }
 
@@ -1848,7 +1857,18 @@ function storePrivacyChoice(agreed) {
 /** The checkbox in Settings. */
 function setPrivacyAgreement(agreed) {
   storePrivacyChoice(agreed);
-  showToast('Saved.');
+  if (agreed) { showToast('Saved.'); return; }
+  showConfirm('Noted. If you have OC concerns about privacy in this app, come to Roos.', () => {},
+    { confirmLabel: 'OK', confirmClass: 'btn-primary', hideCancel: true });
+}
+
+/** The "understand" link in the checkbox label: opens About at the Privacy statement.
+    From the first-login notice it closes that notice first; closing About asks again. */
+function openPrivacyStatement(event) {
+  event.preventDefault();
+  closeConfirm();
+  setDisplayMenu(false, false);
+  openAbout('privacy-statement');
 }
 
 /** In-character notice, shown once per login at the first login. "Understood" works with the checkbox
@@ -1861,7 +1881,7 @@ function askForPrivateDropConsentIfNeeded() {
       storePrivacyChoice(agreed);
       if (!hasSeenTutorial()) startTutorial();
     },
-    { confirmLabel: 'Understood', confirmClass: 'btn-primary', hideCancel: true, checkboxLabel: 'I have read this and agree' }
+    { confirmLabel: 'Understood', confirmClass: 'btn-primary', hideCancel: true, checkboxLabel: PRIVACY_AGREE_LABEL_HTML }
   );
 }
 
@@ -2548,9 +2568,9 @@ function showConfirm(message, onConfirm, options) {
   yesBtn.textContent = options.confirmLabel || 'Confirm';
   noBtn.textContent = options.cancelLabel || 'Cancel';
   noBtn.style.display = options.hideCancel ? 'none' : '';   // a notice with a single button
-  // Optional checkbox (options.checkboxLabel). Its state is passed to onConfirm as `checked`.
+  // Optional checkbox (options.checkboxLabel, trusted HTML). Its state is passed to onConfirm as `checked`.
   document.getElementById('confirm-check-row').style.display = options.checkboxLabel ? '' : 'none';
-  document.getElementById('confirm-check-label').textContent = options.checkboxLabel || '';
+  document.getElementById('confirm-check-label').innerHTML = options.checkboxLabel || '';   // trusted constants only
   document.getElementById('confirm-check').checked = false;
   yesBtn.className = 'btn ' + (options.confirmClass || 'btn-danger');
   confirmCallback = onConfirm;

@@ -198,3 +198,7 @@ Decided by Rose after an AVG overview. Everything below is built and pushed; the
 - **Still open from the AVG overview:** retention date (when to wipe SearchLog, Sessions, DroppyDumps), a removal procedure, a basis/wording choice for the checkbox (it is a record, not consent), whether reads are protected (only writes check the passcode), Google account type, a data breach routine. A `PRIVACY.md` was offered, not written.
 - `sw.js` cache `drops-shell-v63`. Checked in headless Chromium against a mocked API: only `heartbeat` and `pushDrop` are posted, no photo UI, an old stored photo is stripped, draft still saves, no console errors. Not tested on a phone or the live Sheet.
 
+
+### Checkbox label and unmark notice (17-12-2026)
+- The checkbox reads "I have read this, understand and agree" (`PRIVACY_AGREE_LABEL_HTML`, used by the first-login notice and Settings). "understand" is a link (`openPrivacyStatement`) to About > Privacy (`#privacy-statement`; `openAbout(sectionId)` scrolls to it). From the first-login notice the link closes the notice; `closeAbout` asks again through `askForPrivateDropConsentIfNeeded`. The link carries a title and aria-label "about privacy while using this app". `showConfirm` now sets the checkbox label as trusted HTML.
+- Unmarking the box in Settings shows a notice: "Noted. If you have OC concerns about privacy in this app, come to Roos." Marking it shows the "Saved." toast as before. `sw.js` cache `drops-shell-v66`.
