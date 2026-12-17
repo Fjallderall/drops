@@ -1472,6 +1472,13 @@ async function apiGet(action, params) {
   });
 }
 
+/* Reads of what players send (drops, streams, drips, counts) are POSTs that carry the shared
+   passcode, so it never ends up in a URL. `uplinks` and `icMapping` carry no player data and
+   stay plain GETs (apiGet). The server refuses the other reads over GET. */
+async function apiRead(action, params) {
+  return apiPost(action, params || {});
+}
+
 async function apiPost(action, body) {
   if (!APPS_SCRIPT_URL) throw new Error('Backend not configured yet.');
   // Apps Script Web Apps served from file:// or cross-origin pages generally
@@ -1609,7 +1616,7 @@ async function renderAllMessages() {
   if (cached) drawAllMessages(container, cached.data.results || [], null);
   else container.innerHTML = '<div class="empty-state" style="padding:16px 0">Reading the lake...</div>';
   try {
-    const data = await apiGet('dive', { q: '', streams: '', author: state.username, source: 'drops' });
+    const data = await apiRead('dive', { q: '', streams: '', author: state.username, source: 'drops' });
     if (data.error) throw new Error(data.error);
     cacheSet('allmessages', data);
     drawAllMessages(container, data.results || [], null);
@@ -1673,7 +1680,7 @@ async function renderRippleFeed() {
   if (cached) drawRipples(container, cached.data.results || [], null);
   else container.innerHTML = '<div class="empty-state" style="padding:16px 0">Reading the ripples...</div>';
   try {
-    const data = await apiGet('recentDrops', { minutes: 60 });
+    const data = await apiRead('recentDrops', { minutes: 60 });
     if (data.error) throw new Error(data.error);
     cacheSet('ripple', data);
     drawRipples(container, data.results || [], null);
@@ -2180,7 +2187,7 @@ async function performDive() {
   let list = null;
   let staleTs = null;
   try {
-    const data = await apiGet('dive', { q, streams, author: state.username, source: 'drops' });
+    const data = await apiRead('dive', { q, streams, author: state.username, source: 'drops' });
     if (data.error) throw new Error(data.error);
     list = data.results || [];
     if (!searching) cacheSet('dive_all', { results: list }); // a blank dive is not logged as a search
@@ -2257,7 +2264,7 @@ async function restorePushedDrops() {
   const btn = document.getElementById('restore-btn');
   btn.disabled = true;
   try {
-    const data = await apiGet('dive', { q: '', streams: '', author: state.username, source: 'drops' });
+    const data = await apiRead('dive', { q: '', streams: '', author: state.username, source: 'drops' });
     if (data.error) throw new Error(data.error);
     const me = state.username.trim().toLowerCase();
     const have = new Set(state.notes.map(n => String(n.id)));
@@ -2461,7 +2468,7 @@ async function openStreamTagPicker(targetInputId) {
   let data = null;
   let staleTs = null;
   try {
-    data = await apiGet('allStreams', {});
+    data = await apiRead('allStreams', {});
     if (data.error) throw new Error(data.error);
     cacheSet('streams', data);
   } catch (err) {
@@ -2727,7 +2734,7 @@ async function fetchStreamsInBackground() {
   const c = cacheGet('streams');
   if (c && Date.now() - c.t < 60000) return;
   try {
-    const d = await apiGet('allStreams', {});
+    const d = await apiRead('allStreams', {});
     if (d && !d.error) { cacheSet('streams', d); renderStreamSuggestions('field-streams'); }
   } catch (err) { /* offline: the cached list is used */ }
 }
@@ -3003,7 +3010,7 @@ function droppyApplyContent(c) {
 }
 async function droppyFetchContent() {
   try {
-    const data = await apiGet('droppyContent');
+    const data = await apiRead('droppyContent');
     if (data && !data.error) { cacheSet('droppy_content', data); droppyApplyContent(data); return true; }
   } catch (err) { /* offline: the saved copy and the built-in lines stay */ }
   return false;
@@ -3523,7 +3530,7 @@ function skyLoadServerCounts() {
 async function skyFetchServerCounts() {
   if (!state.username) return;
   try {
-    const data = await apiGet('intelCount', { author: state.username });
+    const data = await apiRead('intelCount', { author: state.username });
     if (data && !data.error && Number.isFinite(data.drops) && Number.isFinite(data.drips)) {
       localStorage.setItem(STORAGE_KEY_INTEL + state.username, JSON.stringify({ drops: data.drops, drips: data.drips }));
       skyUpdateCount();

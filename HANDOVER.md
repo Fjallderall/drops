@@ -1,10 +1,18 @@
 # Drops: handover (17-12-2026)
 
+## Read access (17-12-2026, later the same day)
+Decided by Rose: reads of player data need the passcode too; the status dashboard asks for it once per device.
+- `Code.gs`: `PLAYER_READ_ACTIONS` (dive, recentDrops, rippleFeed, allStreams, statTopic, droppyContent, intelCount, onlineCount) are POST-only and checked by `hasPlayerAccess_` (passcode or admin key, same as writes). Over GET they answer "moved to POST". `uplinks` and `icMapping` stay open GETs (no player data). Needs the deploy Action; **the Code.gs deploy and the Pages build must both be live**: an old cached page against the new script (or the reverse) shows errors until it reloads. `sw.js` is network-first, `drops-shell-v69`.
+- `drops.html`: `apiRead` (POST with `password`) for dive, recentDrops, allStreams, droppyContent, intelCount. `drops-admin.html`: `apiRead` with the admin key for the Public Lake (dive, allStreams). `drops-status.html`: `apiGet` posts with the stored passcode (`drops_status_passcode_v1`); no passcode or a refused one opens a passcode dialog (`#passcode-overlay`, `submitPasscode`), the header says "Enter the passcode to load data."
+- Still friction only: the passcode is in the page source of the app. Other apps reading this API must send `password`.
+- Checked in headless Chromium against a mocked backend: dashboard (no passcode, wrong, right, reload keeps it, no GET player reads, passcode in no URL), app (reads are POSTs), admin (Public Lake via POST with key). Not on the live Sheet or a phone/TV.
+- Rose declined the offered features for now (IC datetime backfill, Home DR0PPy card, NodeLink linking, sky sync, stars on the dashboard); they stay open in "Start here". Still open: retention date, removal procedure, Google account type, data breach routine, `PRIVACY.md`.
+
 ## Start here (17-12-2026)
-- Last pushed commit on `main`: "README: admin panel is for the admin, not an organiser"; `sw.js` cache `drops-shell-v68`. Everything is pushed; nothing is half done.
+- Last pushed commit on `main`: "README: admin panel is for the admin, not an organiser"; `sw.js` cache `drops-shell-v68` (v69 after the read-access round above). Everything is pushed; nothing is half done.
 - Read the sections "Privacy round (17-12-2026)" and "Checkbox label and unmark notice" at the end first. They replace the older PrivateMirror / photo / consent notes further up.
 - **Rose to do by hand:** clear the `PrivateMirror` tab; delete the old Drive photo folder and the `photoDriveUrl` values if the photos should go (code does neither); check the GitHub Action deployed `Code.gs` (it changed on 17-12-2026).
-- **Privacy items still open (AVG overview):** retention date for SearchLog / Sessions / DroppyDumps, a removal procedure, whether reads of the datalake need the passcode (only writes check it), Google account type, a data breach routine, a possible `PRIVACY.md`. The checkbox is a record, not consent.
+- **Privacy items still open (AVG overview):** retention date for SearchLog / Sessions / DroppyDumps, a removal procedure, Google account type, a data breach routine, a possible `PRIVACY.md`. The checkbox is a record, not consent.
 - **Wording rules set by Rose:** this app is player initiative. No "crew" or "organiser" anywhere (user-facing text, comments, README). Privacy text names Roos (and potentially other players) as who can see what players send. No text about features that do not exist (no "there is no photo upload").
 - **Unanswered earlier:** whether the sky heading "at at" was meant; whether the reader should also drop the date and keep only the clock; the real star count behind "cannot choose a planet at 5 stars"; why admin login gave a NetworkError on Rose's phone.
 - **Offered, not built:** backfill of IC datetimes for drops pushed before the date pin (admin-gated action); Home DR0PPy card animation; NodeLink-identical constellation linking; syncing the sky between devices; stars on the status dashboard.

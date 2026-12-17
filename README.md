@@ -26,14 +26,14 @@ After the first visit the participant app also opens offline (`sw.js`). It check
 1. Apps Script: enable the Apps Script API at https://script.google.com/home/usersettings.
 2. On a computer with Node: `npm install -g @google/clasp`, then `clasp login`; this writes `~/.clasprc.json`.
 3. GitHub > Settings > Secrets and variables > Actions, three secrets: `CLASPRC_JSON` (whole content of `~/.clasprc.json`), `SCRIPT_ID` (Apps Script > Project Settings), `DEPLOYMENT_ID` (Deploy > Manage deployments).
-4. Script Properties (Project Settings): add `SHARED_PASSWORD`, the same value as in `drops.html`. Writes from the participant app are refused without it; while it is unset nothing is checked.
+4. Script Properties (Project Settings): add `SHARED_PASSWORD`, the same value as in `drops.html`. Writes and reads of player data (drops, streams, drips, counts) are refused without it; while it is unset nothing is checked. The status dashboard asks for it once per device and keeps it in `localStorage`.
 
 Compare `appsscript.json` with the one in Project Settings ("Show appsscript.json") first: a push replaces it.
 
 ## Notes
 
 - Drops stored on a phone belong to the address the app was opened from. A copy opened as a file and the hosted version do not share their local drops.
-- The shared password is only friction: it is visible in the page source. The server also checks it on every write from the app (Script Property `SHARED_PASSWORD`); other apps pushing to the same API must send it as `password`. The admin key is checked server-side against a hash.
+- The shared password is only friction: it is visible in the page source. The server also checks it on every write and every read of player data (Script Property `SHARED_PASSWORD`); those calls are POSTs, so it never sits in a URL. Other apps using the same API must send it as `password`. Only `uplinks` (broadcasts) and `icMapping` (in-game date) are open GETs. The admin key is checked server-side against a hash.
 - All pages carry `noindex`, so search engines should skip them, but anyone with the link can open them.
 
 ## Licence

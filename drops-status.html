@@ -375,6 +375,19 @@
     </div>
   </div>
 
+  <!-- Passcode (asked once per device; the server checks it on every read) -->
+  <div id="passcode-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="passcode-title">
+    <form class="modal-box" onsubmit="submitPasscode(); return false;">
+      <div class="panel-title" id="passcode-title">[ Passcode ]</div>
+      <p class="message-meta">Enter the passcode to load the data. It is kept on this device.</p>
+      <div class="picker-add">
+        <input type="password" id="passcode-input" autocomplete="off" aria-label="Passcode" />
+        <button type="submit" class="btn-modal btn-modal-primary">Save</button>
+      </div>
+      <div class="message-meta" id="passcode-status" role="status" aria-live="polite"></div>
+    </form>
+  </div>
+
   <div id="ticker-bar">
     <div id="ticker-track"></div>
   </div>
@@ -449,13 +462,60 @@ function formatIcFull(iso) {
 
 const SOURCE_NAME = 'drops-status'; // identificeert dit dashboard bij alle calls
 
+/* Reads of what players send need the shared passcode. The dashboard has no login, so it asks
+   for the passcode once and keeps it on this device (localStorage). The read is a POST, so the
+   passcode never ends up in a URL. `uplinks` and `icMapping` carry no player data and stay GETs. */
+const STORAGE_KEY_PASSCODE = 'drops_status_passcode_v1';
+const OPEN_READ_ACTIONS = ['uplinks', 'icMapping'];
+const PASSCODE_NEEDED = 'Passcode needed';
+
+function getStoredPasscode() {
+  try { return localStorage.getItem(STORAGE_KEY_PASSCODE) || ''; } catch (err) { return ''; }
+}
+
 async function apiGet(action, params) {
-  const url = new URL(APPS_SCRIPT_URL);
-  url.searchParams.set('action', action);
-  url.searchParams.set('source', SOURCE_NAME);
-  Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
-  const res = await fetch(url.toString());
-  return res.json();
+  if (OPEN_READ_ACTIONS.indexOf(action) !== -1) {
+    const url = new URL(APPS_SCRIPT_URL);
+    url.searchParams.set('action', action);
+    url.searchParams.set('source', SOURCE_NAME);
+    Object.entries(params || {}).forEach(([k, v]) => url.searchParams.set(k, v));
+    const res = await fetch(url.toString());
+    return res.json();
+  }
+  const passcode = getStoredPasscode();
+  if (!passcode) { openPasscodePrompt(''); throw new Error(PASSCODE_NEEDED); }
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // no CORS preflight
+    body: JSON.stringify({ action, password: passcode, source: SOURCE_NAME, ...(params || {}) }),
+  });
+  const data = await res.json();
+  if (data && data.error === 'Invalid passcode.') {
+    try { localStorage.removeItem(STORAGE_KEY_PASSCODE); } catch (err) {}
+    openPasscodePrompt('That passcode was not accepted.');
+    throw new Error(PASSCODE_NEEDED);
+  }
+  return data;
+}
+
+/* Passcode prompt: opens when a read has no (valid) passcode; saving it reloads the dashboard. */
+function openPasscodePrompt(message) {
+  const overlay = document.getElementById('passcode-overlay');
+  document.getElementById('passcode-status').textContent = message || '';
+  if (!overlay.classList.contains('open')) {
+    overlay.classList.add('open');
+    document.getElementById('passcode-input').focus();
+  }
+}
+
+function submitPasscode() {
+  const input = document.getElementById('passcode-input');
+  const value = input.value.trim();
+  if (!value) { document.getElementById('passcode-status').textContent = 'Enter the passcode.'; input.focus(); return; }
+  try { localStorage.setItem(STORAGE_KEY_PASSCODE, value); } catch (err) {}
+  input.value = '';
+  document.getElementById('passcode-overlay').classList.remove('open');
+  refreshDashboard();
 }
 
 /* ================================================================
@@ -627,6 +687,10 @@ async function refreshDashboard() {
     lastSuccessfulRefreshTime = new Date();
     document.getElementById('last-updated').textContent = 'Last updated ' + formatClockTime(lastSuccessfulRefreshTime);
   } catch (err) {
+    if (err.message === PASSCODE_NEEDED) {
+      document.getElementById('last-updated').textContent = 'Enter the passcode to load data.';
+      return;
+    }
     // The data already on screen stays; the status line says how old it is.
     const lastUpdate = lastSuccessfulRefreshTime ? ' — showing data from ' + formatClockTime(lastSuccessfulRefreshTime) : '';
     document.getElementById('last-updated').textContent = (navigator.onLine ? 'Update failed' : 'No connection') + lastUpdate;
@@ -1123,7 +1187,7 @@ setInterval(tickCountdown, 1000);
 
 // Tap anywhere (touch-table friendly) to force an immediate refresh.
 document.getElementById('dash').addEventListener('click', event => {
-  if (event.target.closest('.view-tabs, #view-all')) return;
+  if (event.target.closest('.view-tabs, #view-all, #passcode-overlay')) return;
   secondsLeft = REFRESH_SECONDS;
   refreshDashboard();
 });

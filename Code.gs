@@ -126,41 +126,25 @@ function doGet(e) {
     let result;
 
     switch (action) {
-      case 'dive':
-        result = handleDive_(e.parameter);
-        break;
-      case 'recentDrops':
-        result = handleRecentDrops_(e.parameter);
-        break;
-      case 'rippleFeed':
-        result = handleRippleFeed_(e.parameter);
-        break;
       case 'uplinks':
         result = handleGetUplinks_();
         break;
-      case 'allStreams':
-        result = handleAllStreams_();
-        break;  
       case 'icMapping':
         result = handleIcMapping_();
         break;
+      // Reads of what players send, and the admin reads, are POST-only (doPost): the
+      // passcode or admin key then travels in the body, never in a URL (history, logs).
+      case 'dive':
+      case 'recentDrops':
+      case 'rippleFeed':
+      case 'allStreams':
       case 'statTopic':
-        result = handleStatTopic_(e.parameter);
-        break;
-      // adminOverview and onlineUsers need the admin key, so they are
-      // POST-only (doPost): a key in a GET URL ends up in browser history and logs.
+      case 'droppyContent':
+      case 'intelCount':
+      case 'onlineCount':
       case 'adminOverview':
       case 'onlineUsers':
-        result = { error: 'This action moved to POST. Reload the admin page.' };
-        break;
-      case 'droppyContent':
-        result = handleDroppyContent_();
-        break;
-      case 'intelCount':
-        result = handleIntelCount_(e.parameter);
-        break;
-      case 'onlineCount':
-        result = handleOnlineCount_(e.parameter);
+        result = { error: 'This action moved to POST. Reload the page.' };
         break;
       default:
         result = { error: 'Unknown action: ' + action };
@@ -177,8 +161,16 @@ const PLAYER_WRITE_ACTIONS = [
   'pushDrop', 'logSearch', 'heartbeat', 'droppyDump',
 ];
 
+/** Reads of what players send (drops, streams, drips, per-login and presence counts).
+    They need the shared passcode (or an admin key) too. `uplinks` (admin broadcasts) and
+    `icMapping` (the in-game date) carry no player data and stay open. */
+const PLAYER_READ_ACTIONS = [
+  'dive', 'recentDrops', 'rippleFeed', 'allStreams', 'statTopic',
+  'droppyContent', 'intelCount', 'onlineCount',
+];
+
 /**
- * True when the request may write: it carries the shared passcode, or a valid admin key.
+ * True when the request may write or read player data: it carries the shared passcode, or a valid admin key.
  * The passcode is read from the Script Property SHARED_PASSWORD (Project Settings >
  * Script Properties), so it is not in the public repo. While that property is not set,
  * every request passes, so a deploy never locks the app out before the property exists.
@@ -199,7 +191,8 @@ function doPost(e) {
     const action = body.action || '';
     let result;
 
-    if (PLAYER_WRITE_ACTIONS.indexOf(action) !== -1 && !hasPlayerAccess_(body)) {
+    if ((PLAYER_WRITE_ACTIONS.indexOf(action) !== -1 || PLAYER_READ_ACTIONS.indexOf(action) !== -1)
+        && !hasPlayerAccess_(body)) {
       return jsonResponse_({ error: 'Invalid passcode.' });
     }
 
@@ -233,6 +226,32 @@ function doPost(e) {
         break;
       case 'setIgnoredSources':
         result = handleSetIgnoredSources_(body);
+        break;
+      // Player reads (passcode checked above). The body carries the same fields the
+      // handlers used to read from the URL (q, streams, author, source, minutes, ...).
+      case 'dive':
+        result = handleDive_(body);
+        break;
+      case 'recentDrops':
+        result = handleRecentDrops_(body);
+        break;
+      case 'rippleFeed':
+        result = handleRippleFeed_(body);
+        break;
+      case 'allStreams':
+        result = handleAllStreams_();
+        break;
+      case 'statTopic':
+        result = handleStatTopic_(body);
+        break;
+      case 'droppyContent':
+        result = handleDroppyContent_();
+        break;
+      case 'intelCount':
+        result = handleIntelCount_(body);
+        break;
+      case 'onlineCount':
+        result = handleOnlineCount_(body);
         break;
       // Admin reads (need the admin key in the body, never in the URL).
       case 'adminOverview':
