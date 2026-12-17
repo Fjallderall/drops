@@ -1,11 +1,11 @@
 # Drops
 
-Field notes app for Frontier LARP: participant app, crew admin panel and a status dashboard, backed by a Google Apps Script web app and a Google Sheet.
+Field notes app for Frontier LARP: participant app, admin panel and a status dashboard, backed by a Google Apps Script web app and a Google Sheet.
 
 | Page | File | Audience |
 |---|---|---|
 | Participant app | `drops.html` (`index.html` redirects to it) | Players |
-| Admin panel | `drops-admin.html` | Crew, needs the admin key |
+| Admin panel | `drops-admin.html` | Organiser, needs the admin key |
 | Status dashboard | `drops-status.html` | TV / touch table |
 | Backend | `Code.gs` | Paste into the Apps Script editor, see the header comment |
 

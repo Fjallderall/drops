@@ -957,8 +957,8 @@
       <div class="help-section">
         <h2>What is Drops?</h2>
         <p>Drops lets you jot down field notes ("drops"), tag them with streams
-        (topics), and push them to the shared datalake so other participants and
-        the crew can find them again. You can dive (search) the whole datalake by
+        (topics), and push them to the shared datalake so other players can find
+        them again. You can dive (search) the whole datalake by
         keyword or stream. DR0PPy, a small digital pet, lives on what you drop.</p>
       </div>
 
@@ -978,7 +978,7 @@
         the ones you pushed. Edit, push, delete or export a backup from here.
         "Restore my pushed drops" brings back drops you pushed earlier if you are on a
         new phone or browser (drops you never pushed cannot come back).</p>
-        <p><strong>5. Home:</strong> crew broadcasts ("Uplink") and the last hour of
+        <p><strong>5. Home:</strong> broadcasts ("Uplink") and the last hour of
         datalake activity ("Ripple feed").</p>
         <p><strong>6. DR0PPy:</strong> feed it with your drops. Drip up to 144
         characters into the lake from its tab; a drip is signed with DR0PPy's name
@@ -1020,7 +1020,7 @@
         installing and an offline shell). Drafts, saved drops and settings live in
         <code>localStorage</code> on your device. What is sent to the backend: drops
         you push, your login every few
-        minutes while the app is open (so the crew can see who is online), your
+        minutes while the app is open (so Roos can see who is online), your
         searches in Dive together with your login, and drips. Home, Dive, uplinks
         and DR0PPy fetch from the backend.</p>
         <p><strong>Source code:</strong>
@@ -1703,7 +1703,7 @@ function formatTime(iso) {
    ================================================================
    Every drop has two dates: the real-world (offgame) datetime and
    the in-game (IC) datetime, since game time runs at its own pace.
-   The mapping (anchor + ratio) is set by crew in drops-admin.html's
+   The mapping (anchor + ratio) is set by the admin in drops-admin.html's
    OffG tab. We fetch it once per session and use it to:
      - show "in-game date now" on Home / New Drop
      - compute an IC date for local drops not yet pushed
