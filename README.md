@@ -5,7 +5,7 @@ Field notes app for Frontier LARP: participant app, admin panel and a status das
 | Page | File | Audience |
 |---|---|---|
 | Participant app | `drops.html` (`index.html` redirects to it) | Players |
-| Admin panel | `drops-admin.html` | Organiser, needs the admin key |
+| Admin panel | `drops-admin.html` | Admin, needs the admin key |
 | Status dashboard | `drops-status.html` | TV / touch table |
 | Backend | `Code.gs` | Paste into the Apps Script editor, see the header comment |
 
