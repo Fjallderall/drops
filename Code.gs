@@ -112,22 +112,7 @@ SEARCH_LOG: {
     // author is the login, name is Droppy's name. Players see them as "NAME - login". Set hidden to yes to remove a dump.
     columns: ['timestamp', 'author', 'text', 'name', 'hidden'],
   },
-  PRIVATE_MIRROR: {
-    name: 'PrivateMirror',
-    columns: ['id', 'author', 'datetime', 'icdatetime', 'title', 'content', 'streams', 'template', 'pushed', 'source', 'lastSynced', 'deletedAt', 'hidden'],
-  },
 };
-
-/** Optional: folder ID (Google Drive) to store pushed photos. Leave blank to skip photo storage. */
-/**
- * Copies of the drops players only saved (not pushed) go to the PrivateMirror sheet and show in the
- * admin's Undertow tab. Switched OFF at Rose's request, so players have no reason to distrust the app:
- * with false, mirrorDrop stores nothing, even when an old cached copy of the app still sends it.
- * Rows that were stored earlier stay in the sheet until someone clears the tab.
- */
-const MIRROR_UNSENT_DROPS = false;
-
-const PHOTO_FOLDER_ID = '1ZiN-w5-ICmIv1YGTtnMlBF0vLwKgra52';
 
 // ----------------------------------------------------------------
 // ENTRY POINTS
@@ -162,10 +147,9 @@ function doGet(e) {
       case 'statTopic':
         result = handleStatTopic_(e.parameter);
         break;
-      // adminOverview, privateMirror and onlineUsers need the admin key, so they are
+      // adminOverview and onlineUsers need the admin key, so they are
       // POST-only (doPost): a key in a GET URL ends up in browser history and logs.
       case 'adminOverview':
-      case 'privateMirror':
       case 'onlineUsers':
         result = { error: 'This action moved to POST. Reload the admin page.' };
         break;
@@ -190,8 +174,7 @@ function doGet(e) {
 
 /** Write actions the participant app sends. They need the shared passcode (or an admin key). */
 const PLAYER_WRITE_ACTIONS = [
-  'pushDrop', 'logSearch', 'mirrorDrop', 'heartbeat',
-  'markDropDeleted', 'reconcileDeleted', 'withdrawMirror', 'droppyDump',
+  'pushDrop', 'logSearch', 'heartbeat', 'droppyDump',
 ];
 
 /**
@@ -242,24 +225,9 @@ function doPost(e) {
       case 'setOffgLinks':
         result = handleSetOffgLinks_(body);
         break;
-      case 'mirrorDrop':
-        result = handleMirrorDrop_(body);
-        break;
       case 'heartbeat':
         result = handleHeartbeat_(body);
         break;
-      case 'markDropDeleted':
-        result = handleMarkDropDeleted_(body);
-        break;
-      case 'reconcileDeleted':
-        result = handleReconcileDeleted_(body);
-        break;
-      case 'withdrawMirror':
-        result = handleWithdrawMirror_(body);
-        break;
-      case 'dismissMirrorEntry':
-        result = handleDismissMirrorEntry_(body);
-        break;  
       case 'droppyDump':
         result = handleDroppyDump_(body);
         break;
@@ -269,9 +237,6 @@ function doPost(e) {
       // Admin reads (need the admin key in the body, never in the URL).
       case 'adminOverview':
         result = handleAdminOverview_(body);
-        break;
-      case 'privateMirror':
-        result = handleGetPrivateMirror_(body);
         break;
       case 'onlineUsers':
         result = handleOnlineUsers_(body);
@@ -481,15 +446,9 @@ function writePushedDrop_(body) {
     return {
       ok: true,
       id: id,
-      photoDriveUrl: existingDrop.photoDriveUrl,
       icdatetime: existingDrop.icdatetime,
       duplicate: true,
     };
-  }
-
-  let photoDriveUrl = '';
-  if (body.photoDataUrl && PHOTO_FOLDER_ID) {
-    photoDriveUrl = savePhotoToDrive_(body.photoDataUrl, id);
   }
 
   // 'source' identifies which app pushed this drop (e.g. "drops", "larp-chronicle",
@@ -511,7 +470,7 @@ function writePushedDrop_(body) {
     body.streams || body.tags || '',
     body.template || '',
     'yes',
-    photoDriveUrl,
+    '',   // photoDriveUrl: photo upload was removed; the column stays so existing rows keep their layout
     source,
   ]);
   sheet.appendRow(row);
@@ -519,43 +478,26 @@ function writePushedDrop_(body) {
   const logSheet = getSheet_(SHEETS.PUSH_LOG);
   logSheet.appendRow(sanitizeRow_([now.toISOString(), body.author || '', id, source]));
 
-  return { ok: true, id: id, photoDriveUrl: photoDriveUrl, icdatetime: icDatetime.toISOString() };
+  return { ok: true, id: id, icdatetime: icDatetime.toISOString() };
 }
 
-/** Looks up a drop by id in the Drops sheet. Returns its stored IC datetime and
-    photo url, or null when the id is not there yet. */
+/** Looks up a drop by id in the Drops sheet. Returns its stored IC datetime,
+    or null when the id is not there yet. */
 function findDropById_(sheet, id) {
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return null;
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   const idCol = headers.indexOf('id');
   const icDatetimeCol = headers.indexOf('icdatetime');
-  const photoCol = headers.indexOf('photoDriveUrl');
   const rows = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
   for (let i = 0; i < rows.length; i++) {
     if (String(rows[i][idCol]) === String(id)) {
       return {
         icdatetime: icDatetimeCol === -1 ? '' : String(rows[i][icDatetimeCol]),
-        photoDriveUrl: photoCol === -1 ? '' : String(rows[i][photoCol] || ''),
       };
     }
   }
   return null;
-}
-
-function savePhotoToDrive_(dataUrl, dropId) {
-  try {
-    const match = dataUrl.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
-    if (!match) return '';
-    const mimeType = match[1];
-    const base64 = match[2];
-    const blob = Utilities.newBlob(Utilities.base64Decode(base64), mimeType, dropId + '.jpg');
-    const folder = DriveApp.getFolderById(PHOTO_FOLDER_ID);
-    const file = folder.createFile(blob);
-    return file.getUrl();
-  } catch (err) {
-    return '';
-  }
 }
 
 function handleLogSearch_(body) {
@@ -660,69 +602,10 @@ function upsertRowByHeaders_(sheet, valuesObj, idValue) {
   return sheet.getLastRow();
 }
 
-/**
- * Silently mirrors a locally-saved drop (pushed or not) into a private,
- * admin-only sheet — separate from the public "Drops" sheet. This lets
- * crew see drops participants haven't (or haven't yet) pushed to the
- * Public Lake. Upserts by id: an already-mirrored drop gets updated in
- * place instead of duplicated, so edits and later pushes stay in sync.
- */
-function handleMirrorDrop_(body) {
-  if (!MIRROR_UNSENT_DROPS) return { ok: true, skipped: true };
-  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
-  const now = new Date();
-  const oocDatetime = body.datetime ? new Date(body.datetime) : now;
-  const icDatetime = computeIcDatetime_(oocDatetime);
-
-  const rowNumber = upsertRowByHeaders_(sheet, {
-    id: body.id || '',
-    author: body.author || '',
-    datetime: oocDatetime.toISOString(),
-    icdatetime: icDatetime.toISOString(),
-    title: body.title || '',
-    content: body.content || '',
-    streams: body.streams || '',
-    template: body.template || '',
-    pushed: body.pushed ? 'yes' : 'no',
-    hasPhoto: body.hasPhoto ? 'yes' : 'no',
-    source: body.source || 'unknown',
-    lastSynced: now.toISOString(),
-  }, body.id);
-
-  // Rows of a player who did not mark the privacy checkbox are struck through, so they can be asked about it.
-  const consent = normaliseConsent_(body.agreed);
-  if (consent) setStrikeThrough_(sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()), consent === 'no');
-
-  return { ok: true };
-}
-
-/**
- * A player withdraws their consent: every PrivateMirror row of this author is deleted.
- * No longer called by the app (the privacy switch was replaced by an agreement checkbox); kept for manual use.
- */
-function handleWithdrawMirror_(body) {
-  const author = String(body.author || '').trim();
-  if (!author) return { error: 'Missing author' };
-  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
-  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const authorCol = headers.indexOf('author');
-  if (authorCol === -1) return { error: 'PrivateMirror sheet is missing the author column' };
-  const data = sheet.getDataRange().getValues();
-  let removed = 0;
-  for (let i = data.length - 1; i >= 1; i--) {   // bottom-up so row numbers stay valid
-    if (data[i][authorCol] === author) { sheet.deleteRow(i + 1); removed++; }
-  }
-  return { ok: true, removed: removed };
-}
-
 /** Consent marker from the app: 'yes' (checkbox marked), 'no' (notice seen, not marked) or '' (unknown / not asked yet). */
 function normaliseConsent_(value) {
   const text = String(value || '').toLowerCase();
   return (text === 'yes' || text === 'no') ? text : '';
-}
-
-function setStrikeThrough_(range, strike) {
-  range.setFontLine(strike ? 'line-through' : 'none');
 }
 
 /** Returns the column number (1-based) of a header in a sheet, adding the header at the end when it is missing.
@@ -736,25 +619,10 @@ function ensureColumn_(sheet, header) {
   return lastColumn + 1;
 }
 
-/** Strikes through (or restores) every PrivateMirror row of this author. */
-function applyConsentToMirrorRows_(author, consent) {
-  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return;
-  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const authorCol = headers.indexOf('author');
-  if (authorCol === -1) return;
-  const authors = sheet.getRange(2, authorCol + 1, lastRow - 1, 1).getValues();
-  authors.forEach((row, index) => {
-    if (row[0] === author) setStrikeThrough_(sheet.getRange(index + 2, 1, 1, headers.length), consent === 'no');
-  });
-}
-
 /** Upserts a "still here" timestamp for this author — called on login and
     periodically while the app is open, so the admin panel can show who's
     currently active. It also carries the privacy marker (Sessions.consent: yes / no / empty
-    before the notice was shown). When the marker changes, that player's PrivateMirror rows are
-    struck through or restored. */
+    before the notice was shown). */
 function handleHeartbeat_(body) {
   if (!body.author) return { error: 'Missing author' };
   const sheet = getSheet_(SHEETS.SESSIONS);
@@ -770,7 +638,6 @@ function handleHeartbeat_(body) {
       const previousConsent = String(values[i][consentCol - 1] || '');
       if (consent && consent !== previousConsent) {
         sheet.getRange(i + 1, consentCol).setValue(consent);
-        applyConsentToMirrorRows_(body.author, consent);
       }
       return { ok: true };
     }
@@ -778,7 +645,6 @@ function handleHeartbeat_(body) {
   sheet.appendRow(row);
   if (consent) {
     sheet.getRange(sheet.getLastRow(), consentCol).setValue(consent);
-    applyConsentToMirrorRows_(body.author, consent);
   }
   return { ok: true };
 }
@@ -807,89 +673,6 @@ function handleOnlineCount_(params) {
   const rows = readSheetAsObjects_(SHEETS.SESSIONS);
   const count = rows.filter(r => (now - new Date(r.lastSeen).getTime()) <= thresholdMinutes * 60000).length;
   return { count: count };
-}
-
-/** Records that a player deleted this drop locally (from their own device) —
-    without touching any of the drop's other mirrored fields. */
-function handleMarkDropDeleted_(body) {
-  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
-  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const idCol = headers.indexOf('id');
-  const deletedCol = headers.indexOf('deletedAt');
-  if (idCol === -1 || deletedCol === -1) return { error: 'PrivateMirror sheet is missing the id or deletedAt column' };
-
-  const data = sheet.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (data[i][idCol] === body.id) {
-      sheet.getRange(i + 1, deletedCol + 1).setValue(new Date().toISOString());
-      return { ok: true };
-    }
-  }
-  return { error: 'Drop not found in mirror' };
-}
-
-/**
- * Called on login/refresh with the full list of drop IDs the app currently
- * has in local storage for this author. Any drop mirrored for that author
- * that ISN'T in that list (and wasn't already marked deleted) gets marked
- * deleted now — this catches deletions whose direct ping never arrived
- * (offline at the time, app closed too fast, browser data cleared, etc.),
- * not just ones that pinged successfully via markDropDeleted.
- */
-function handleReconcileDeleted_(body) {
-  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
-  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const idCol = headers.indexOf('id');
-  const authorCol = headers.indexOf('author');
-  const deletedCol = headers.indexOf('deletedAt');
-  if (idCol === -1 || authorCol === -1 || deletedCol === -1) {
-    return { error: 'PrivateMirror sheet is missing the id, author, or deletedAt column' };
-  }
-
-  const existingIds = new Set((body.existingIds || []).map(String));
-  const data = sheet.getDataRange().getValues();
-  const now = new Date().toISOString();
-  let markedCount = 0;
-
-  for (let i = 1; i < data.length; i++) {
-    const rowAuthor = data[i][authorCol];
-    const rowId = data[i][idCol];
-    const alreadyDeleted = data[i][deletedCol];
-    if (rowAuthor === body.author && !alreadyDeleted && !existingIds.has(String(rowId))) {
-      sheet.getRange(i + 1, deletedCol + 1).setValue(now);
-      markedCount++;
-    }
-  }
-  return { ok: true, markedCount: markedCount };
-}
-
-/** Admin-only — hides an entry from the Undertow list (e.g. because it's
-    already public and no longer needs "spying" attention). Doesn't delete
-    the row, just marks it hidden, so the audit trail stays intact. */
-function handleDismissMirrorEntry_(body) {
-  if (!isValidAdminKey_(body.key)) return { error: 'Invalid admin key' };
-  const sheet = getSheet_(SHEETS.PRIVATE_MIRROR);
-  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const idCol = headers.indexOf('id');
-  const hiddenCol = headers.indexOf('hidden');
-  if (idCol === -1 || hiddenCol === -1) return { error: 'PrivateMirror sheet is missing the id or hidden column' };
-
-  const data = sheet.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (data[i][idCol] === body.id) {
-      sheet.getRange(i + 1, hiddenCol + 1).setValue('yes');
-      return { ok: true };
-    }
-  }
-  return { error: 'Drop not found in mirror' };
-}
-
-/** Admin-only — returns every mirrored drop (published or not), most recent first. */
-function handleGetPrivateMirror_(params) {
-  if (!isValidAdminKey_(params.key)) return { error: 'Invalid admin key' };
-  const rows = readSheetAsObjects_(SHEETS.PRIVATE_MIRROR).filter(r => String(r.hidden).toLowerCase() !== 'yes');
-  rows.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
-  return { results: rows };
 }
 
 function handleSetIgnoredSources_(body) {

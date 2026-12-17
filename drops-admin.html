@@ -225,7 +225,6 @@
     <button class="tab-btn" data-view="searches" onclick="setView('searches')">Searches</button>
     <button class="tab-btn" data-view="uplinks" onclick="setView('uplinks')">Uplinks</button>
     <button class="tab-btn" data-view="surfaced" onclick="setView('surfaced')">Surfaced</button>
-    <button class="tab-btn" data-view="undertow" onclick="setView('undertow')">Undertow</button>
     <button class="tab-btn" data-view="offg" onclick="setView('offg')">OffG</button>
   </div>
 
@@ -291,20 +290,7 @@
     </div>
   </section>
   
-<section id="view-undertow" class="view">
-    <p class="sub" style="margin-bottom:16px;line-height:1.5">
-      Drops saved locally by users, whether or not they've been pushed
-      to the Public Lake — including ones later edited or never published.
-    </p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>IC time</th><th>Author</th><th>Title</th><th>Content</th><th>Streams</th><th>Public?</th><th>Deleted on device</th><th></th></tr></thead>
-        <tbody id="undertow-body"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <section id="view-surfaced" class="view">
+<section id="view-surfaced" class="view">
     <p class="sub" style="margin-bottom:16px;line-height:1.5">
       Everyone who has ever opened the app, with when they were last seen.
       "Online" means a heartbeat came in within the last 5 minutes.
@@ -448,7 +434,7 @@ async function handleAdminLogin() {
   }
 }
 
-/** Admin read calls (adminOverview, privateMirror, onlineUsers) go by POST so the
+/** Admin read calls (adminOverview, onlineUsers) go by POST so the
     admin key never ends up in a URL, the browser history or the Apps Script log. */
 function apiReadAdmin(action, key) {
   return fetch(APPS_SCRIPT_URL, {
@@ -467,18 +453,12 @@ function showLoginStatus(kind, msg) {
 /* ================================================================
    VIEW SWITCHING
    ================================================================ */
-/* The Undertow tab (copies of drops players only saved) is hidden while Code.gs has
-   MIRROR_UNSENT_DROPS = false. Set this to true together with that switch to bring it back. */
-const SHOW_UNDERTOW = false;
-if (!SHOW_UNDERTOW) document.querySelector('.tab-btn[data-view="undertow"]').style.display = 'none';
-
 function setView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + name).classList.add('active');
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   if (name === 'uplinks') renderUplinksList();
   if (name === 'offg') renderOffg();
-  if (name === 'undertow') renderUndertow();
   if (name === 'surfaced') renderSurfaced();
   if (name === 'publiclake') renderPublicLake();
 }
@@ -695,30 +675,6 @@ document.getElementById('offg-sheet-url').value = latestOffg.sheetUrl || '';
   offgDirty = false;
 }
 
-async function renderUndertow() {
-  const body = document.getElementById('undertow-body');
-  body.innerHTML = '<tr><td colspan="7">Loading...</td></tr>';
-
-  const data = await apiReadAdmin('privateMirror', adminKey);
-
-  if (data.error) { body.innerHTML = '<tr><td colspan="7">' + escapeHtml(data.error) + '</td></tr>'; return; }
-
-  
-  const rows = data.results || [];
-  body.innerHTML = rows.length
-    ? rows.map(r => `<tr>
-        <td>${escapeHtml(formatTime(r.icdatetime))}</td>
-        <td>${escapeHtml(r.author)}</td>
-        <td>${escapeHtml(r.title)}</td>
-        <td style="max-width:260px">${escapeHtml(r.content)}</td>
-        <td>${escapeHtml(r.streams)}</td>
-        <td>${String(r.pushed).toLowerCase() === 'yes' ? 'Yes' : 'No'}</td>
-        <td>${r.deletedAt ? escapeHtml(formatTime(r.deletedAt)) : '—'}</td>
-        <td>${String(r.pushed).toLowerCase() === 'yes' ? `<button class="btn-modal" style="padding:4px 10px;min-height:28px" onclick="dismissUndertowEntry('${escapeHtml(r.id).replace(/'/g, "\\'")}')" aria-label="Remove from list">✕</button>` : ''}</td>
-      </tr>`).join('')
-    : '<tr><td colspan="8">No mirrored drops yet.</td></tr>';
-}
-
 async function renderSurfaced(quiet) {
   const body = document.getElementById('surfaced-body');
   if (!quiet) body.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
@@ -816,16 +772,6 @@ function renderPublicLakeTable(rows) {
         <td style="max-width:320px">${escapeHtml(r.content)}</td>
       </tr>`).join('')
     : '<tr><td colspan="5">No drops found.</td></tr>';
-}
-
-async function dismissUndertowEntry(id) {
-  try {
-    const data = await apiPost('dismissMirrorEntry', { id });
-    if (data.error) throw new Error(data.error);
-    renderUndertow();
-  } catch (err) {
-    alert('Failed to remove: ' + err.message);
-  }
 }
 
 function renderOffgLinksDisplay(offg) {

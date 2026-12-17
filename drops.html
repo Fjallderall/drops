@@ -320,32 +320,6 @@
   .field-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
   .field-label-row label { margin-bottom: 0; }
 
-  /* ── Photo attachment ── */
-  .photo-area { border: 1px dashed var(--border); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-
-  .photo-frame {
-    position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius);
-    overflow: hidden; border: 1px solid var(--border); background: var(--bg);
-    display: none;
-  }
-  .photo-frame.visible { display: block; }
-  .photo-preview {
-    width: 100%; height: 100%; object-fit: cover; display: block;
-    animation: photo-fade-in 0.2s ease;
-  }
-  @keyframes photo-fade-in { from { opacity: 0; } to { opacity: 1; } }
-  .photo-remove-btn {
-    position: absolute; top: 8px; right: 8px; width: 30px; height: 30px;
-    border-radius: 50%; border: 1px solid var(--border); background: rgba(10,20,22,0.75);
-    color: var(--text); font-size: 1rem; line-height: 1; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-  }
-  [data-theme="light"] .photo-remove-btn { background: rgba(255,255,255,0.8); }
-
-  .photo-btn-row { display: flex; gap: 8px; }
-  .photo-btn-row .btn { flex: 1; }
-  .drop-card-photo { width: 46px; height: 46px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); flex-shrink: 0; }
-
   .empty-state { text-align: center; color: var(--text-muted); font-size: 0.88rem; padding: 48px 0; }
   .empty-state-mark { font-size: 2.4rem; margin-bottom: 12px; opacity: 0.35; letter-spacing: 0.2em; }
 
@@ -822,20 +796,6 @@
         <div class="stream-suggest" id="field-streams-suggest"></div>
       </div>
 
-      <div class="field">
-        <label>Photo (optional)</label>
-        <div class="photo-area">
-          <div id="photo-frame" class="photo-frame">
-            <img id="photo-preview" class="photo-preview" alt="Attached photo preview" />
-            <button class="photo-remove-btn" id="photo-clear-btn" onclick="removePhoto()" aria-label="Remove photo">✕</button>
-          </div>
-          <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none" />
-          <div class="photo-btn-row">
-            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('photo-input').click()">Attach photo</button>
-          </div>
-        </div>
-      </div>
-
       <div id="new-status" class="status-bar"></div>
 
       <div class="action-bar">
@@ -908,12 +868,6 @@
         <input type="hidden" id="detail-streams" />
         <div class="stream-suggest" id="detail-streams-suggest"></div>
       </div>
-      <div class="field">
-        <div id="detail-photo-frame" class="photo-frame">
-          <img id="detail-photo" class="photo-preview" alt="Drop photo" />
-        </div>
-      </div>
-
       <div id="push-status" class="status-bar"></div>
 
       <div class="action-row">
@@ -1010,7 +964,7 @@
       <div class="help-section">
         <h2>Basic tutorial</h2>
         <p><strong>1. New:</strong> fill in a title, content and optional streams
-        (type one and press comma), optionally attach a photo, then "Save &amp; push"
+        (type one and press comma), then "Save &amp; push"
         or "Save drop". A half-written drop is kept on this device until you save or
         clear it.</p>
         <p><strong>2. Push:</strong> "Save &amp; push" sends the drop to the Public
@@ -1022,7 +976,7 @@
         <p><strong>4. Lakes:</strong> My Lake holds your own drops, the Public Lake
         the ones you pushed. Edit, push, delete or export a backup from here.
         "Restore my pushed drops" brings back drops you pushed earlier if you are on a
-        new phone or browser (photos and drops you never pushed cannot come back).</p>
+        new phone or browser (drops you never pushed cannot come back).</p>
         <p><strong>5. Home:</strong> crew broadcasts ("Uplink") and the last hour of
         datalake activity ("Ripple feed").</p>
         <p><strong>6. DR0PPy:</strong> feed it with your drops. Drip up to 144
@@ -1044,11 +998,21 @@
 
       <div class="help-section">
         <h2>Privacy</h2>
-        <p>Drops is an IC (in character) app and is not totally private. The checkbox "I
-        have read this and agree" (also in Settings) only records that you read and
-        agreed; if it is not marked, this does not mean your data is private. A drop
-        you only saved stays on this device: nothing is sent until you push it. If you
-        have off game questions or for requests to remove your data: ask Roos.</p>
+        <p>Drops is an IC (in character) app and is not totally private. Using the app
+        means Roos, who runs it, can see what you send into it, IC and OC alike.</p>
+        <p><strong>Sent to the server (a Google Sheet):</strong> drops you push (title,
+        text, streams, your login and the time; every player can read these), your login
+        with a "last seen" time while the app is open, your searches in Dive with your
+        login and the time, drips, what you give DR0PPy, and whether you marked "I have
+        read this and agree".</p>
+        <p><strong>Not sent:</strong> a drop you only saved or half wrote stays on this
+        device until you push it. There is no photo upload. The app itself stores no
+        device information: no IP address, device type or location. Google (backend)
+        and GitHub (hosting) keep their own technical logs, which Roos does not
+        control.</p>
+        <p>The checkbox only records that you read this. If it is not marked, this does
+        not mean your data is private. For off game questions, or to ask to see or
+        remove your data, ask Roos.</p>
       </div>
 
       <div class="help-section">
@@ -1183,8 +1147,6 @@ let state = {
 };
 
 let currentDropId = null;
-let pendingPhotoDataUrl = null;
-let photoReadyPromise = null;
 let diveSelectedStreams = new Set();
 
 /** The storage key for one login's notes. Lower case so "Flavius" and "flavius" share a list. */
@@ -1214,21 +1176,23 @@ function loadNotes() {
     if (localStorage.getItem(notesStorageKey(state.username)) === null) migrateLegacyNotes(state.username);
     const raw = localStorage.getItem(notesStorageKey(state.username));
     state.notes = raw ? JSON.parse(raw) : [];
-    state.freshStorage = raw === null; // this login never stored a drop here: a new phone, browser or address
+    // Photo upload was removed: drop any photo an older version kept on this device.
+    let hadPhoto = false;
+    state.notes.forEach(n => { if ('photoDataUrl' in n) { delete n.photoDataUrl; hadPhoto = true; } });
+    if (hadPhoto) saveNotes();
   } catch (err) {
     state.notes = [];
   }
 }
 
-/** Returns true if saved. On failure (usually storage quota, e.g. too many
-    photos) it warns the user instead of silently losing data. */
+/** Returns true if saved. On failure (usually storage quota) it warns the user
+    instead of silently losing data. */
 function saveNotes() {
   try {
     localStorage.setItem(notesStorageKey(state.username), JSON.stringify(state.notes));
-    state.freshStorage = false;
     return true;
   } catch (err) {
-    showToast('Could not save on this device — storage is full. Push or export your drops, then delete some (photos take the most space).');
+    showToast('Could not save on this device — storage is full. Push or export your drops, then delete some.');
     return false;
   }
 }
@@ -1278,7 +1242,6 @@ function enterApp(username) {
   droppyLoad();
   renderPrivacySetting();
   loadCachedIcMapping();
-  syncDeletionReconcile();
   startHeartbeat();
 
   document.getElementById('topbar').style.display = 'flex';
@@ -1409,7 +1372,6 @@ async function refreshCurrentScreen() {
   btn.textContent = '…';
 
   try {
-    syncDeletionReconcile();
     flushPushQueue();
     const activeNav = document.querySelector('.nav-btn.active');
     const screen = activeNav ? activeNav.dataset.screen : 'home';
@@ -1481,9 +1443,9 @@ function hideProgress(elId) {
    ================================================================ */
 /* Busy bar: a thin bar at the top of the screen while a request the player is waiting for runs.
    It only appears after BUSY_BAR_DELAY_MS, so quick answers do not flash it. Background work
-   (heartbeat, mirror copies, reconcile, stream suggestions, the date mapping) stays quiet. */
+   (heartbeat, stream suggestions, the date mapping) stays quiet. */
 const BUSY_BAR_DELAY_MS = 300;
-const QUIET_ACTIONS = ['heartbeat', 'reconcileDeleted', 'mirrorDrop', 'markDropDeleted', 'icMapping', 'allStreams', 'intelCount'];
+const QUIET_ACTIONS = ['heartbeat', 'icMapping', 'allStreams', 'intelCount'];
 let busyRequests = 0, busyBarTimer = null;
 async function withBusyBar(action, task) {
   if (QUIET_ACTIONS.indexOf(action) !== -1) return task();
@@ -1802,56 +1764,8 @@ async function refreshIcBanners() {
 }
 
 /* ================================================================
-   8. NEW DROP — SAVE / PHOTO
+   8. NEW DROP — SAVE
    ================================================================ */
-document.getElementById('photo-input').addEventListener('change', function(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  photoReadyPromise = compressAndPreviewPhoto(file);
-});
-
-/** Returns a Promise that resolves once the photo is compressed and
-    pendingPhotoDataUrl is actually set — saveDrop() awaits this so a
-    quick tap on "Save drop" right after picking a photo can never save
-    before the photo is ready. */
-function compressAndPreviewPhoto(file) {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = function(ev) {
-      const img = new Image();
-      img.onload = function() {
-        const canvas = document.createElement('canvas');
-        const MAX_DIM = 1024;
-        let { width, height } = img;
-        if (width > height && width > MAX_DIM) { height *= MAX_DIM / width; width = MAX_DIM; }
-        else if (height > MAX_DIM) { width *= MAX_DIM / height; height = MAX_DIM; }
-        canvas.width = width; canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        pendingPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.75);
-        document.getElementById('photo-preview').src = pendingPhotoDataUrl;
-        document.getElementById('photo-frame').classList.add('visible');
-        saveDraftSoon();
-        resolve();
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-function clearPhoto() {
-  pendingPhotoDataUrl = null;
-  photoReadyPromise = null;
-  document.getElementById('photo-preview').src = '';
-  document.getElementById('photo-frame').classList.remove('visible');
-  document.getElementById('photo-input').value = '';
-}
-
-function removePhoto() {
-  clearPhoto();
-  saveDraftSoon();
-}
-
 /** Empties the form fields only; the stored draft is left alone (used on log out). */
 function resetFormFields() {
   document.getElementById('field-title').value = '';
@@ -1859,7 +1773,6 @@ function resetFormFields() {
   document.getElementById('field-streams').value = '';
   document.getElementById('field-streams-entry').value = '';
   renderStreamChips('field-streams');
-  clearPhoto();
   showStatus('new-status', '', '');
 }
 
@@ -1870,10 +1783,10 @@ function clearNewDropForm() {
   updateDraftDot();
 }
 
-/** The Clear button asks first, because it also throws away the photo. */
+/** The Clear button asks first, because it throws away what was typed. */
 function confirmClearForm() {
   if (!formIsDirty()) { clearNewDropForm(); return; }
-  showConfirm('Clear this form? The text and photo are removed.', clearNewDropForm, { confirmLabel: 'Clear form' });
+  showConfirm('Clear this form? What you typed is removed.', clearNewDropForm, { confirmLabel: 'Clear form' });
 }
 
 let heartbeatInterval = null;
@@ -1890,20 +1803,14 @@ function startHeartbeat() {
 }
 
 /* ── Privacy notice (IC warning) ──
-   The app is IC (in character): information in it can be stolen IC. When MIRROR_UNSENT_DROPS is on, copies of the
-   drops a player keeps private are sent to the admin-only PrivateMirror sheet once the player has seen the notice
-   at the first login (per login) and pressed "Understood". Nothing is copied before that. It is off now.
-   The notice has a checkbox "I have read this and agree". It switches nothing on or off: it is a record.
-   The state goes to the Sheet (Sessions.consent, and a strike-through on that player's PrivateMirror
-   rows when it is not marked) so players who did not agree can be asked about it. The same checkbox is
-   in Settings. Stored per login on this device:
+   The app is IC (in character): information in it can be stolen IC. The notice is shown once per login at
+   the first login. It has a checkbox "I have read this and agree". The checkbox switches nothing on or off:
+   it is a record, sent to the Sheet as Sessions.consent (yes / no / empty before the notice was shown), so
+   players who did not agree can be asked about it. The same checkbox is in Settings. Nothing the player
+   only saved is ever sent to the server: unpushed drops and drafts stay on the device. Stored per login
+   on this device:
    - noticeSeen: '1' or '0' (both mean the notice was shown; '0' is left over from the old on/off switch)
    - agreed:     '1' or '0'; missing = use noticeSeen ('1' there meant Understood with sharing on). */
-/* Copies of unsent drops are switched OFF (Rose's decision: players should use the app, not distrust it).
-   While false, drops that are only saved stay on the device: nothing goes to the PrivateMirror sheet and
-   the deletion pings are not sent. The server has the same switch (MIRROR_UNSENT_DROPS in Code.gs);
-   set both to true, and SHOW_UNDERTOW in drops-admin.html, to bring it back. */
-const MIRROR_UNSENT_DROPS = false;
 const STORAGE_KEY_PRIVACY_SEEN   = 'drops_share_private_v1_';   // key name kept so existing players are not asked again
 const STORAGE_KEY_PRIVACY_AGREED = 'drops_privacy_agreed_v1_';
 const PRIVACY_NOTICE_TEXT = 'Entries in this app are IC and treated as such. (This app is not totally private.) OC questions or concerns? Ask Roos.';
@@ -1948,61 +1855,20 @@ function setPrivacyAgreement(agreed) {
 }
 
 /** In-character notice, shown once per login at the first login. "Understood" works with the checkbox
-    marked or not; copying of private drops starts either way. Closing the dialog some other way asks again next login. */
+    marked or not. Closing the dialog some other way asks again next login. */
 function askForPrivateDropConsentIfNeeded() {
   if (hasSeenPrivacyNotice()) return;
   showConfirm(
     PRIVACY_NOTICE_TEXT,
     (agreed) => {
       storePrivacyChoice(agreed);
-      state.notes.forEach(note => syncMirror(note));   // what is already on this device
       if (!hasSeenTutorial()) startTutorial();
     },
     { confirmLabel: 'Understood', confirmClass: 'btn-primary', hideCancel: true, checkboxLabel: 'I have read this and agree' }
   );
 }
 
-/** Sends a copy of a note to the admin-only PrivateMirror sheet, but only for
-    players who opted in. Never surfaces errors and never blocks saving or pushing. */
-async function syncMirror(note) {
-  if (!MIRROR_UNSENT_DROPS || !hasSeenPrivacyNotice()) return;
-  try {
-    await apiPost('mirrorDrop', {
-      id: note.id,
-      author: note.author,
-      datetime: note.datetime,
-      title: note.title,
-      content: note.content,
-      streams: note.streams,
-      template: note.template,
-      pushed: note.pushed,
-      source: 'drops',
-      agreed: privacyAgreementForServer(),
-    });
-  } catch (err) { /* intentionally silent */ }
-}
-
-/** Tells the backend exactly which drop IDs still exist on this device, so
-    anything mirrored for this author that's missing here gets marked
-    deleted — a safety net for deletions whose direct ping never arrived. */
-async function syncDeletionReconcile() {
-  // On a device that has never stored a drop, "nothing here" does not mean "all deleted".
-  if (!MIRROR_UNSENT_DROPS || state.freshStorage || !hasSeenPrivacyNotice()) return;
-  try {
-    await apiPost('reconcileDeleted', {
-      author: state.username,
-      existingIds: state.notes.map(n => n.id),
-    });
-  } catch (err) { /* intentionally silent */ }
-}
-
 async function saveDrop(pushAfter) {
-  if (photoReadyPromise) {
-    showProgress('new-status', 'Processing photo...');
-    await photoReadyPromise;
-    hideProgress('new-status');
-  }
-
   commitStreamEntry('field-streams');
   const title = document.getElementById('field-title').value.trim();
   const content = document.getElementById('field-content').value.trim();
@@ -2021,11 +1887,9 @@ async function saveDrop(pushAfter) {
     template: '',
     pushed: false,
     pushPending: !!pushAfter,   // asked to push: stays queued until it has gone through
-    photoDataUrl: pendingPhotoDataUrl || '',
   };
   state.notes.unshift(note);
   if (!saveNotes()) { state.notes.shift(); return; } // form stays filled so nothing is lost
-  syncMirror(note);
   droppyFeed('save', note.id);
   clearNewDropForm();
   updateQueueBadge();
@@ -2116,11 +1980,6 @@ function openDrop(id) {
   document.getElementById('detail-streams-entry').value = '';
   renderStreamChips('detail-streams');
 
-  const photo = document.getElementById('detail-photo');
-  const photoFrame = document.getElementById('detail-photo-frame');
-  if (note.photoDataUrl) { photo.src = note.photoDataUrl; photoFrame.classList.add('visible'); }
-  else { photo.src = ''; photoFrame.classList.remove('visible'); }
-
   const btn = document.getElementById('push-btn');
   btn.textContent = note.pushed ? 'Re-push into Public Lake' : 'Push into Public Lake';
   showStatus('push-status', '', '');
@@ -2147,7 +2006,6 @@ function saveDetailEdits() {
   note.content = document.getElementById('detail-content').value.trim();
   note.streams = document.getElementById('detail-streams').value.trim();
   if (!saveNotes()) return;
-  syncMirror(note);
   showStatus('push-status', 'success', 'Changes saved locally.');
 }
 
@@ -2156,7 +2014,6 @@ function deleteDropConfirm() {
     const deletedId = currentDropId;
     state.notes = state.notes.filter(n => n.id !== deletedId);
     saveNotes();
-    if (MIRROR_UNSENT_DROPS && hasSeenPrivacyNotice()) apiPost('markDropDeleted', { id: deletedId }).catch(() => {}); // best-effort, silent
     navigateTo('lake');
   });
 }
@@ -2194,7 +2051,6 @@ async function pushNoteCore(note) {
       content: note.content,
       streams: note.streams,
       template: note.template,
-      photoDataUrl: note.photoDataUrl || '',
       source: 'drops', // identifies this app to other apps sharing the same datalake
     });
     if (data.error) { const e = new Error(data.error); e.permanent = true; throw e; } // the server said no: do not retry
@@ -2203,7 +2059,6 @@ async function pushNoteCore(note) {
     droppyFeed('push', note.id);
     note.icdatetime = data.icdatetime || note.icdatetime;
     saveNotes();
-    syncMirror(note); // keep the mirror's "pushed" flag in sync
     updateQueueBadge();
     return data;
   } finally {
@@ -2223,7 +2078,7 @@ async function executePush(note) {
     btn.textContent = 'Re-push into Public Lake';
     showStatusWithLink(
       'push-status', 'success',
-      'Pushed into the Public Lake.' + (data.photoDriveUrl ? ' Photo stored.' : ''),
+      'Pushed into the Public Lake.',
       'View in Public Lake',
       () => openSavedDropInPublicLake(note.id)
     );
@@ -2380,7 +2235,7 @@ function renderMoreDive() {
 }
 
 /** Brings back drops this login pushed earlier, from the datalake itself. Drops that were
-    only saved (never pushed) and photos are not in the datalake, so they cannot come back this way. */
+    only saved (never pushed) are not in the datalake, so they cannot come back this way. */
 async function restorePushedDrops() {
   const btn = document.getElementById('restore-btn');
   btn.disabled = true;
@@ -2395,7 +2250,7 @@ async function restorePushedDrops() {
       state.notes.push({
         id: String(r.id), author: r.author, datetime: r.datetime, icdatetime: r.icdatetime,
         title: String(r.title || ''), content: String(r.content || ''), streams: String(r.streams || ''),
-        template: String(r.template || ''), pushed: true, photoDataUrl: '',
+        template: String(r.template || ''), pushed: true,
       });
       added++;
     });
@@ -2872,8 +2727,7 @@ function formIsDirty() {
   return !!(document.getElementById('field-title').value.trim()
     || document.getElementById('field-content').value.trim()
     || document.getElementById('field-streams').value.trim()
-    || document.getElementById('field-streams-entry').value.trim()
-    || pendingPhotoDataUrl);
+    || document.getElementById('field-streams-entry').value.trim());
 }
 
 function saveDraftSoon() {
@@ -2894,13 +2748,8 @@ function writeDraft() {
     content: document.getElementById('field-content').value,
     streams: document.getElementById('field-streams').value,
     entry: document.getElementById('field-streams-entry').value,
-    photo: pendingPhotoDataUrl || '',
   };
-  try { localStorage.setItem(draftKey(), JSON.stringify(d)); }
-  catch (err) {
-    d.photo = ''; // storage is tight: keep the text, drop the photo
-    try { localStorage.setItem(draftKey(), JSON.stringify(d)); } catch (err2) {}
-  }
+  try { localStorage.setItem(draftKey(), JSON.stringify(d)); } catch (err) {}
   updateDraftDot();
 }
 
@@ -2913,11 +2762,6 @@ function restoreDraft() {
     document.getElementById('field-content').value = d.content || '';
     document.getElementById('field-streams').value = d.streams || '';
     document.getElementById('field-streams-entry').value = d.entry || '';
-    if (d.photo) {
-      pendingPhotoDataUrl = d.photo;
-      document.getElementById('photo-preview').src = d.photo;
-      document.getElementById('photo-frame').classList.add('visible');
-    }
     renderStreamChips('field-streams');
   } catch (err) { /* a broken draft is not worth blocking the login */ }
   updateDraftDot();
