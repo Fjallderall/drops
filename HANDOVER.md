@@ -1,6 +1,16 @@
-# Drops: handover (11-12-2026)
+# Drops: handover (17-12-2026)
 
-## Open for the next session (11-12-2026)
+## Start here (17-12-2026)
+- Last pushed commit on `main`: "README: admin panel is for the admin, not an organiser"; `sw.js` cache `drops-shell-v68`. Everything is pushed; nothing is half done.
+- Read the sections "Privacy round (17-12-2026)" and "Checkbox label and unmark notice" at the end first. They replace the older PrivateMirror / photo / consent notes further up.
+- **Rose to do by hand:** clear the `PrivateMirror` tab; delete the old Drive photo folder and the `photoDriveUrl` values if the photos should go (code does neither); check the GitHub Action deployed `Code.gs` (it changed on 17-12-2026).
+- **Privacy items still open (AVG overview):** retention date for SearchLog / Sessions / DroppyDumps, a removal procedure, whether reads of the datalake need the passcode (only writes check it), Google account type, a data breach routine, a possible `PRIVACY.md`. The checkbox is a record, not consent.
+- **Wording rules set by Rose:** this app is player initiative. No "crew" or "organiser" anywhere (user-facing text, comments, README). Privacy text names Roos (and potentially other players) as who can see what players send. No text about features that do not exist (no "there is no photo upload").
+- **Unanswered earlier:** whether the sky heading "at at" was meant; whether the reader should also drop the date and keep only the clock; the real star count behind "cannot choose a planet at 5 stars"; why admin login gave a NetworkError on Rose's phone.
+- **Offered, not built:** backfill of IC datetimes for drops pushed before the date pin (admin-gated action); Home DR0PPy card animation; NodeLink-identical constellation linking; syncing the sky between devices; stars on the status dashboard.
+- Working style: user chats in Dutch, app text is English; dates dd-mm-yyyy, 24-hour time; never gender Rose; real name only where Rose allowed it (Drops text and GitHub text); commit and push myself with the attribution lines; decisions as question cards.
+
+## Open for the next session (11-12-2026, partly superseded by "Start here")
 - **Rose to do in the live Sheet:** tab `DroppyContent`, change the `dumpprompt` line "dump it. The water will carry it" to "drip it. The water will carry it"; optionally Find & Replace in the Drops tab (stream `dump` to `drip`, title `Dump` to `Drip`); optionally clear the tab `PrivateMirror` (old copies; copying is switched off). Claude may only touch the Drive with explicit permission.
 - **Check after the next push:** the GitHub Action deployed `Code.gs`; the admin Overview tile "Backend calls this hour" shows a number instead of a dash (that proves the new backend is live).
 - **Never tested on real hardware:** iOS Safari, Firefox for Android, the TV and the touch table, QR scan from print, other players' real drips. Everything so far was checked in headless Chromium with a stubbed backend.
